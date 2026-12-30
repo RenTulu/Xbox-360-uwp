@@ -1,4 +1,4 @@
-name: Build Lumen (Xbox UWP)
+name: Build Neo360 (Xbox UWP)
 
 on:
   push:
@@ -35,13 +35,13 @@ jobs:
       - name: Create self-signed certificate
         shell: pwsh
         run: |
-          $cert = New-SelfSignedCertificate -Type Custom -Subject "CN=Lumen" `
-            -KeyUsage DigitalSignature -FriendlyName "Lumen" `
+          $cert = New-SelfSignedCertificate -Type Custom -Subject "CN=Neo360" `
+            -KeyUsage DigitalSignature -FriendlyName "Neo360" `
             -CertStoreLocation "Cert:\CurrentUser\My" `
             -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
-          $pw = ConvertTo-SecureString -String "lumen" -Force -AsPlainText
-          Export-PfxCertificate -Cert $cert -FilePath "$env:GITHUB_WORKSPACE\Lumen_Key.pfx" -Password $pw
-          Export-Certificate -Cert $cert -FilePath "$env:GITHUB_WORKSPACE\Lumen.cer"
+          $pw = ConvertTo-SecureString -String "neo360" -Force -AsPlainText
+          Export-PfxCertificate -Cert $cert -FilePath "$env:GITHUB_WORKSPACE\Neo360_Key.pfx" -Password $pw
+          Export-Certificate -Cert $cert -FilePath "$env:GITHUB_WORKSPACE\Neo360.cer"
 
       - name: Restore
         shell: pwsh
@@ -56,8 +56,8 @@ jobs:
           /p:UapAppxPackageBuildMode=SideloadOnly
           /p:AppxPackageDir=$env:GITHUB_WORKSPACE\out\
           /p:AppxPackageSigningEnabled=true
-          /p:PackageCertificateKeyFile=$env:GITHUB_WORKSPACE\Lumen_Key.pfx
-          /p:PackageCertificatePassword=lumen
+          /p:PackageCertificateKeyFile=$env:GITHUB_WORKSPACE\Neo360_Key.pfx
+          /p:PackageCertificatePassword=neo360
 
       - name: Ensure sideload layout
         shell: pwsh
@@ -86,7 +86,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Lumen-x64
+          name: Neo360-x64
           path: |
             out/**
-            Lumen.cer
+            Neo360.cer

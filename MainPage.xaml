@@ -70,6 +70,12 @@
 
     <Grid x:Name="BootRoot" Background="#FF0C0C0C">
       <Canvas x:Name="BootCanvas"/>
+      <StackPanel x:Name="BootBrand" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0">
+        <TextBlock x:Name="BootGlow" Text="Neo360" FontFamily="Segoe UI Light" FontSize="64" Foreground="#663DDC55"
+                   HorizontalAlignment="Center" Margin="0,0,0,-72"/>
+        <TextBlock x:Name="BootName" Text="Neo360" FontFamily="Segoe UI Light" FontSize="64" Foreground="White"
+                   HorizontalAlignment="Center"/>
+      </StackPanel>
       <TextBlock Text="A  skip" Foreground="#88FFFFFF" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,36"/>
     </Grid>
   </Grid>

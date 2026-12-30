@@ -28,7 +28,7 @@ namespace Lumen.Services
         {
             var c = new HttpClient();
             c.Timeout = TimeSpan.FromSeconds(20);
-            c.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "LumenFrontend/1.0");
+            c.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "Neo360Frontend/1.0");
             return c;
         }
 
@@ -133,7 +133,7 @@ namespace Lumen.Services
             {
                 var qs = "devid=" + Uri.EscapeDataString(Store.GetString("ssDevId")) +
                          "&devpassword=" + Uri.EscapeDataString(Store.GetString("ssDevPass")) +
-                         "&softname=Lumen&output=json" +
+                         "&softname=Neo360&output=json" +
                          "&ssid=" + Uri.EscapeDataString(Store.GetString("ssUser")) +
                          "&sspassword=" + Uri.EscapeDataString(Store.GetString("ssPass")) +
                          "&systemeid=" + g.ScreenScraperId +

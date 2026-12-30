@@ -1,5 +1,6 @@
 using System;
 using Windows.ApplicationModel.Activation;
+using Windows.UI.ViewManagement;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Media;
@@ -36,6 +37,7 @@ namespace Lumen
                 Window.Current.Content = frame;
             }
             if (frame.Content == null) frame.Navigate(typeof(MainPage));
+            ApplicationView.GetForCurrentView().Title = "Neo360";
             Window.Current.Activate();
         }
 
@@ -46,7 +48,7 @@ namespace Lumen
                 Background = new SolidColorBrush(Windows.UI.Colors.Black),
                 Content = new TextBlock
                 {
-                    Text = "Lumen error\n\n" + ex,
+                    Text = "Neo360 error\n\n" + ex,
                     Foreground = new SolidColorBrush(Windows.UI.Colors.White),
                     TextWrapping = TextWrapping.Wrap,
                     Margin = new Thickness(40),

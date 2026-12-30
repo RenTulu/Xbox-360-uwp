@@ -37,7 +37,7 @@ namespace Lumen.Services
                 core += ".dll";
 
             var cmd = "retroarch -L cores\\" + core + " \"" + path + "\"";
-            var uri = new Uri("retroarch:?cmd=" + Uri.EscapeDataString(cmd) + "&launchOnExit=" + Uri.EscapeDataString("lumen:"));
+            var uri = new Uri("retroarch:?cmd=" + Uri.EscapeDataString(cmd) + "&launchOnExit=" + Uri.EscapeDataString("neo360:"));
             try
             {
                 try

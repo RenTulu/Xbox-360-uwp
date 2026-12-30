@@ -125,10 +125,14 @@ namespace Lumen
                 BootCanvas.Children.Add(e);
                 sparks.Add(e);
             }
+            BootBrand.Opacity = 0;
+            BootBrand.RenderTransform = new TranslateTransform { Y = 18 };
+            _ = Sound.PlayBootAsync();
         }
 
         void FinishBoot()
         {
+            Sound.StopBoot();
             BootRoot.Visibility = Visibility.Collapsed;
             HomeRoot.Opacity = 1;
             RebuildTiles();
@@ -223,10 +227,14 @@ namespace Lumen
             AddAction(Store.GetBool("artBesideGames", false) ? "art: next to games" : "art: local cache", "toggle-art", 0, 312, 316, 150, false);
             AddAction(Store.GetBool("useScreenScraper", false) ? "screenscraper: on" : "screenscraper: off", "toggle-ss", 322, 312, 150, 150, false);
             AddAction("ss account", "ss-account", 478, 312, 160, 150, false);
+            AddAction(Store.GetBool("bootSound", true) ? "boot sound: on" : "boot sound: off", "toggle-boot-sound", 0, 468, 150, 84, true);
+            AddAction(Sound.HasCustomBoot() ? "custom boot sound" : "pick boot sound", "pick-boot-sound", 156, 468, 150, 84, true);
+            AddAction("reset boot sound", "reset-boot-sound", 312, 468, 150, 84, false);
+            AddAction("volume " + (int)Math.Round(Sound.Volume * 100), "volume", 468, 468, 150, 84, false);
             int i = 0;
             foreach (var sys in Library.Systems)
             {
-                AddAction(sys.Name + " · " + Emulators.Mode(sys.Id), "sys:" + sys.Id, (i % 4) * 156, 468 + (i / 4) * 90, 150, 84, false);
+                AddAction(sys.Name + " · " + Emulators.Mode(sys.Id), "sys:" + sys.Id, (i % 4) * 156, 558 + (i / 4) * 90, 150, 84, false);
                 i++;
             }
         }
@@ -363,6 +371,21 @@ namespace Lumen
             if (tile.Action == "scrape") { await StartScrapeAsync(games, true); return; }
             if (tile.Action == "toggle-boot") { Store.SetBool("boot", !Store.GetBool("boot", true)); RebuildTiles(); return; }
             if (tile.Action == "toggle-sound") { Store.SetBool("sounds", !Store.GetBool("sounds", true)); RebuildTiles(); return; }
+            if (tile.Action == "toggle-boot-sound") { Store.SetBool("bootSound", !Store.GetBool("bootSound", true)); RebuildTiles(); return; }
+            if (tile.Action == "pick-boot-sound")
+            {
+                if (await Sound.PickCustomBootAsync()) StatusLine.Text = "custom boot sound saved";
+                RebuildTiles();
+                return;
+            }
+            if (tile.Action == "reset-boot-sound")
+            {
+                await Sound.ResetCustomBootAsync();
+                StatusLine.Text = "boot sound reset to default";
+                RebuildTiles();
+                return;
+            }
+            if (tile.Action == "volume") { Sound.CycleVolume(); RebuildTiles(); return; }
             if (tile.Action == "toggle-art") { Store.SetBool("artBesideGames", !Store.GetBool("artBesideGames", false)); RebuildTiles(); return; }
             if (tile.Action == "toggle-ss") { Store.SetBool("useScreenScraper", !Store.GetBool("useScreenScraper", false)); RebuildTiles(); return; }
             if (tile.Action == "ss-account") { await EditScreenScraperAsync(); return; }
@@ -393,7 +416,7 @@ namespace Lumen
             }
             if (tile.Action == "about")
             {
-                ShowDetail("about lumen", "Lumen is a game frontend for Xbox Dev Mode.\nIt launches games in an installed emulator such as RetroArch.\nNo games, BIOS files, or box art are bundled.\nYou supply your own legally dumped files.", null);
+                ShowDetail("about Neo360", "Neo360 is a game frontend for Xbox Dev Mode.\nIt launches games in an installed emulator such as RetroArch.\nNo games, BIOS files, or box art are bundled.\nYou supply your own legally dumped files.", null);
                 return;
             }
             if (tile.Action == "recent" || tile.Action == "pins")
@@ -573,13 +596,21 @@ namespace Lumen
                     Canvas.SetLeft(sparks[i], cx + Math.Cos(a) * rad - 5);
                     Canvas.SetTop(sparks[i], cy + Math.Sin(a * 1.15f) * rad * 0.72f - 5);
                 }
-                if (bootT > 1.2f)
+                if (bootT > 1.15f)
                 {
-                    float fade = Math.Min(1f, (bootT - 1.2f) / 1.4f);
+                    float reveal = Math.Min(1f, (bootT - 1.15f) / 0.7f);
+                    BootBrand.Opacity = reveal;
+                    var slide = BootBrand.RenderTransform as TranslateTransform;
+                    if (slide != null) slide.Y = 18 * (1f - reveal);
+                    bootGlow.Opacity = 1f - reveal * 0.55f;
+                }
+                if (bootT > 2.5f)
+                {
+                    float fade = Math.Min(1f, (bootT - 2.5f) / 1.1f);
                     HomeRoot.Opacity = fade;
                     BootRoot.Opacity = 1f - fade;
                 }
-                if (bootSkip || bootT > 2.7f) FinishBoot();
+                if (bootSkip || bootT > 3.7f) FinishBoot();
             }
         }
 
