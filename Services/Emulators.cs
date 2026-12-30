@@ -23,8 +23,9 @@ namespace Lumen.Services
 
         public static string Mode(string systemId)
         {
-            var mode = Store.GetString("mode." + systemId, "retroarch");
-            return string.IsNullOrEmpty(mode) ? "retroarch" : mode;
+            var fallback = Library.FindSystem(systemId)?.DefaultMode ?? "retroarch";
+            var mode = Store.GetString("mode." + systemId, fallback);
+            return string.IsNullOrEmpty(mode) ? fallback : mode;
         }
 
         public static void SetMode(string systemId, string mode) => Store.SetString("mode." + systemId, mode);

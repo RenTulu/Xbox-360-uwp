@@ -9,10 +9,15 @@ This project is early. It does not include games, BIOS files, firmware, or box a
 - Boots with an original green-orb animation and an original synthesized boot sound. The name Neo360 glows out of the orb, then the Metro-style home screen fades in.
 - Settings can turn the boot sound off, change volume, pick a custom `.wav` or `.mp3` from a folder or USB drive, or reset to the built-in sound.
 - Tabs: home, games, apps, settings. Controller only: D-pad or stick, A, B, Y, LB, RB. No cursor.
-- Scans chosen folders and USB drives for NES, SNES, N64, Game Boy, GBA, Genesis, PlayStation, PSP, arcade, and similar files. System is detected from the extension and the folder name.
+- Scans chosen folders and USB drives for NES, SNES, N64, Game Boy, GBA, Genesis, PlayStation, PS2, PSP, GameCube, Wii, Switch, arcade, and similar files. System is detected from the extension and the folder name.
 - Launches a game from the frontend:
-  - Default: RetroArch UWP URI with the system core and ROM path, and `launchOnExit=neo360:` so closing RetroArch returns here.
-  - Fallback: the same file launch Dreamland uses, `LaunchFileAsync` with a package family name.
+  - RetroArch UWP URI with the system core and ROM path, and `launchOnExit=neo360:` so closing RetroArch returns here.
+  - Standalone Xbox emulators, using the same URI form RetroPass uses: XBSX2 for PS2, DuckStation for PS1, PPSSPP for PSP, and Dolphin for GameCube and Wii.
+  - Nintendo Switch uses Jadyx, the Eden Xbox port: `jadyx:?game=<path>&launchOnExit=neo360:`. If that link cannot start the game, Neo360 opens Jadyx and says the game must be picked inside Eden.
+  - Each system can use RetroArch, its standalone emulator, or file launch. Change that in settings, including the Jadyx package family name.
+  - PS2 defaults to XBSX2. If XBSX2 is not installed, Neo360 says so.
+  - Switch emulation needs an Xbox Series X|S and your own keys and firmware. Neo360 shows that note and still tries the launch.
+  - The older file launch Dreamland uses, `LaunchFileAsync` with a package family name, is still available.
   - If the emulator is missing or the launch fails, Neo360 shows a message instead of failing silently.
 - Scrapes box art in the background from libretro thumbnails, with optional ScreenScraper using account details you type in settings. No credentials are built in.
 - Uses local images next to a game or in a `media` folder first, then cached art, then a generated title tile.
@@ -42,7 +47,7 @@ If an update is refused, uninstall the previous Neo360 package first. The packag
 ## Settings you will likely change
 
 - Add the folder that holds your games.
-- For each system, leave launch mode on RetroArch, or switch it to file launch and set the emulator package family name.
+- For each system, choose RetroArch, the standalone emulator, or file launch. PS2 defaults to XBSX2. Switch defaults to Jadyx. Set the package family name when a launch needs it, including Jadyx.
 - RetroArch cores default to common libretro cores. Change the core from the system tile in settings if your RetroArch install uses a different DLL.
 - ScreenScraper stays off until you enter your own user name, password, developer id, and developer password.
 

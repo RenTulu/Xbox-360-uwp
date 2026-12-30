@@ -31,6 +31,11 @@ namespace Lumen.Models
         public string[] Extensions { get; set; }
         public string[] FolderHints { get; set; }
         public string DefaultCore { get; set; }
+        public string DefaultMode { get; set; }
+        public string StandaloneName { get; set; }
+        public string StandaloneProtocol { get; set; }
+        public string StandaloneExe { get; set; }
+        public string LaunchNote { get; set; }
     }
 
     public sealed class AppShortcut

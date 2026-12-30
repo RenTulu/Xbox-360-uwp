@@ -14,13 +14,87 @@ namespace Lumen.Services
             var mode = Emulators.Mode(g.SystemId);
             if (mode == "file")
                 return await LaunchFileAsync(g);
+            if (mode != "retroarch")
+                return await LaunchStandaloneAsync(g);
 
             var retro = await LaunchRetroArchAsync(g);
             if (retro == null) return null;
-
-            var fileFallback = await LaunchFileAsync(g);
-            if (fileFallback == null) return null;
             return retro;
+        }
+
+        static async Task<string> LaunchStandaloneAsync(Game g)
+        {
+            var sys = Library.FindSystem(g.SystemId);
+            if (sys == null || string.IsNullOrEmpty(sys.StandaloneProtocol))
+                return "No standalone emulator is configured for " + g.SystemName + ".";
+
+            var path = g.File.Path;
+            if (string.IsNullOrEmpty(path))
+                return "This game has no file path the emulator can open.";
+
+            string uriText;
+            if (sys.Id == "switch")
+            {
+                uriText = "jadyx:?game=" + Uri.EscapeDataString(path) + "&launchOnExit=" + Uri.EscapeDataString("neo360:");
+            }
+            else
+            {
+                // RetroPass standalone form: protocol:?cmd=exe "path"&launchOnExit=frontend:
+                var cmd = sys.StandaloneExe + " \"" + path + "\"";
+                uriText = sys.StandaloneProtocol + ":?cmd=" + Uri.EscapeDataString(cmd) + "&launchOnExit=" + Uri.EscapeDataString("neo360:");
+            }
+
+            var launched = await TryUriAsync(uriText);
+            if (launched)
+            {
+                Store.TouchRecent(g.Id);
+                return null;
+            }
+
+            if (sys.Id == "switch")
+            {
+                var opened = await TryOpenJadyxAsync();
+                if (opened)
+                {
+                    Store.TouchRecent(g.Id);
+                    return "Jadyx opened, but this build did not start the game from the link. Pick the game inside Eden. Switch emulation needs an Xbox Series X|S and your own keys and firmware.";
+                }
+                return "Jadyx is not installed. Install the Eden Xbox port, or set its package family name in settings.";
+            }
+
+            if (sys.Id == "ps2")
+                return "XBSX2 is not installed. Install XBSX2, the PS2 emulator for Xbox Dev Mode, then try again.";
+
+            return sys.StandaloneName + " is not installed, or it did not accept the launch link.";
+        }
+
+        static async Task<bool> TryUriAsync(string uriText)
+        {
+            try
+            {
+                var uri = new Uri(uriText);
+                try
+                {
+                    var status = await Launcher.QueryUriSupportAsync(uri, LaunchQuerySupportType.Uri);
+                    if (status == LaunchQuerySupportStatus.NotSupported || status == LaunchQuerySupportStatus.AppUnavailable || status == LaunchQuerySupportStatus.AppNotInstalled)
+                        return false;
+                }
+                catch { }
+                return await Launcher.LaunchUriAsync(uri);
+            }
+            catch { return false; }
+        }
+
+        static async Task<bool> TryOpenJadyxAsync()
+        {
+            if (await TryUriAsync("jadyx:")) return true;
+            var pfn = Emulators.GetPackage("switch");
+            if (string.IsNullOrWhiteSpace(pfn)) return false;
+            try
+            {
+                return await Launcher.LaunchUriAsync(new Uri("jadyx:"), new LauncherOptions { TargetApplicationPackageFamilyName = pfn });
+            }
+            catch { return false; }
         }
 
         static async Task<string> LaunchRetroArchAsync(Game g)
@@ -40,18 +114,8 @@ namespace Lumen.Services
             var uri = new Uri("retroarch:?cmd=" + Uri.EscapeDataString(cmd) + "&launchOnExit=" + Uri.EscapeDataString("neo360:"));
             try
             {
-                try
-                {
-                    var status = await Launcher.QueryUriSupportAsync(uri, LaunchQuerySupportType.Uri);
-                    if (status == LaunchQuerySupportStatus.NotSupported || status == LaunchQuerySupportStatus.Unknown)
-                    {
-                        // Still try the launch. Some Xbox builds report support poorly.
-                    }
-                }
-                catch { }
-
                 var ok = await Launcher.LaunchUriAsync(uri);
-                if (!ok) return "RetroArch did not start. Install RetroArch UWP, or switch this system to file launch in settings.";
+                if (!ok) return "RetroArch did not start. Install RetroArch UWP, or switch this system to another emulator in settings.";
                 Store.TouchRecent(g.Id);
                 return null;
             }
@@ -96,9 +160,7 @@ namespace Lumen.Services
                     return ok ? null : app.Name + " did not start. Is it installed?";
                 }
                 if (!string.IsNullOrWhiteSpace(app.PackageFamilyName))
-                {
                     return "Set a protocol for " + app.Name + ". A package family name alone cannot start an app without a file.";
-                }
                 return app.Name + " has no protocol or package family name.";
             }
             catch (Exception ex)

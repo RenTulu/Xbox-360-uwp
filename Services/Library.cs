@@ -24,14 +24,18 @@ namespace Lumen.Services
             Sys("genesis", "Genesis", "Sega - Mega Drive - Genesis", 1, "genesis_plus_gx_libretro", new[]{".md",".gen",".smd"}, new[]{"genesis","megadrive","mega drive"}),
             Sys("sms", "Master System", "Sega - Master System - Mark III", 2, "genesis_plus_gx_libretro", new[]{".sms"}, new[]{"master system","sms"}),
             Sys("gg", "Game Gear", "Sega - Game Gear", 21, "genesis_plus_gx_libretro", new[]{".gg"}, new[]{"game gear"}),
-            Sys("ps1", "PlayStation", "Sony - PlayStation", 57, "pcsx_rearmed_libretro", new[]{".cue",".pbp",".chd",".m3u"}, new[]{"ps1","psx","playstation"}),
-            Sys("psp", "PSP", "Sony - PlayStation Portable", 61, "ppsspp_libretro", new[]{".cso",".iso"}, new[]{"psp","playstation portable"}),
+            Sys("ps1", "PlayStation", "Sony - PlayStation", 57, "pcsx_rearmed_libretro", new[]{".cue",".pbp",".chd",".m3u",".bin"}, new[]{"ps1","psx"}, "duckstation", "DuckStation", "duckstation", "duckstation.exe"),
+            Sys("ps2", "PlayStation 2", "Sony - PlayStation 2", 58, "pcsx2_libretro", new[]{".iso",".bin",".cue",".chd",".cso",".gz"}, new[]{"ps2","playstation 2"}, "xbsx2", "XBSX2", "xbsx2", "xbsx2.exe"),
+            Sys("psp", "PSP", "Sony - PlayStation Portable", 61, "ppsspp_libretro", new[]{".cso",".iso"}, new[]{"psp","playstation portable"}, "ppsspp", "PPSSPP", "ppsspp", "ppsspp.exe"),
+            Sys("gamecube", "GameCube", "Nintendo - GameCube", 13, "dolphin_libretro", new[]{".gcm",".gcz",".rvz",".iso",".dol"}, new[]{"gamecube"}, "dolphin", "Dolphin", "dolphin", "dolphin.exe"),
+            Sys("wii", "Wii", "Nintendo - Wii", 16, "dolphin_libretro", new[]{".wbfs",".wad",".iso",".rvz"}, new[]{"wii"}, "dolphin", "Dolphin", "dolphin", "dolphin.exe"),
+            Sys("switch", "Nintendo Switch", "Nintendo - Nintendo Switch", 225, "", new[]{".nsp",".xci",".nca",".nro"}, new[]{"switch"}, "jadyx", "Jadyx", "jadyx", "", "Switch emulation needs an Xbox Series X|S and your own keys and firmware."),
             Sys("arcade", "Arcade", "MAME", 75, "fbneo_libretro", new[]{".zip"}, new[]{"arcade","mame","fbneo","fba"}),
             Sys("pce", "PC Engine", "NEC - PC Engine - TurboGrafx 16", 31, "mednafen_pce_fast_libretro", new[]{".pce"}, new[]{"pc engine","turbografx","pce"}),
         };
 
-        static SystemInfo Sys(string id, string name, string thumb, int ss, string core, string[] ext, string[] hints) =>
-            new SystemInfo { Id = id, Name = name, ThumbSystem = thumb, ScreenScraperId = ss, DefaultCore = core, Extensions = ext, FolderHints = hints };
+        static SystemInfo Sys(string id, string name, string thumb, int ss, string core, string[] ext, string[] hints, string mode = "retroarch", string standalone = "", string protocol = "", string exe = "", string note = "") =>
+            new SystemInfo { Id = id, Name = name, ThumbSystem = thumb, ScreenScraperId = ss, DefaultCore = core, Extensions = ext, FolderHints = hints, DefaultMode = mode, StandaloneName = standalone, StandaloneProtocol = protocol, StandaloneExe = exe, LaunchNote = note };
 
         public static SystemInfo FindSystem(string id) => Systems.FirstOrDefault(s => s.Id == id);
 
@@ -144,10 +148,17 @@ namespace Lumen.Services
                 var both = hinted.FirstOrDefault(h => byExt.Any(b => b.Id == h.Id));
                 if (both != null) return both;
             }
-            if (ext == ".iso" || ext == ".bin" || ext == ".img")
+            if (path.Contains("\\ps2\\") || path.Contains("/ps2/") || path.Contains(" ps2") || path.Contains("playstation 2"))
+                return FindSystem("ps2");
+            if (path.Contains("\\switch\\") || path.Contains("/switch/") || path.Contains(" switch"))
+                return FindSystem("switch");
+            if (ext == ".iso" || ext == ".bin" || ext == ".img" || ext == ".cue" || ext == ".chd" || ext == ".cso")
             {
                 if (path.Contains("psp")) return FindSystem("psp");
-                if (path.Contains("ps1") || path.Contains("psx") || path.Contains("playstation")) return FindSystem("ps1");
+                if (path.Contains("gamecube") || path.Contains("\\gc\\") || path.Contains("/gc/")) return FindSystem("gamecube");
+                if (path.Contains("wii")) return FindSystem("wii");
+                if (path.Contains("ps2")) return FindSystem("ps2");
+                if (path.Contains("ps1") || path.Contains("psx")) return FindSystem("ps1");
             }
             return byExt.FirstOrDefault();
         }

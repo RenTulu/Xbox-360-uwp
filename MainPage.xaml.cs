@@ -428,6 +428,9 @@ namespace Lumen
 
         async Task LaunchGameAsync(Game g)
         {
+            var sys = Library.FindSystem(g.SystemId);
+            if (sys != null && !string.IsNullOrEmpty(sys.LaunchNote))
+                StatusLine.Text = sys.LaunchNote;
             var err = await Launch.LaunchGameAsync(g);
             if (err != null) ShowDetail("launch failed", err, g);
         }
@@ -513,10 +516,13 @@ namespace Lumen
             var sys = Library.FindSystem(id);
             var mode = new ComboBox { Header = "Launch mode" };
             mode.Items.Add("retroarch");
+            if (sys != null && !string.IsNullOrEmpty(sys.StandaloneProtocol))
+                mode.Items.Add(sys.StandaloneProtocol);
             mode.Items.Add("file");
             mode.SelectedItem = Emulators.Mode(id);
+            if (mode.SelectedItem == null) mode.SelectedIndex = 0;
             var core = new TextBox { Header = "RetroArch core", Text = Emulators.GetCore(id) };
-            var pfn = new TextBox { Header = "Package family name for file launch", Text = Emulators.GetPackage(id) };
+            var pfn = new TextBox { Header = "Package family name", Text = Emulators.GetPackage(id) };
             var panel = new StackPanel();
             panel.Children.Add(mode);
             panel.Children.Add(core);
