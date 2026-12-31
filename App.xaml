@@ -3,4 +3,12 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     RequestedTheme="Light">
+  <Application.Resources>
+    <SolidColorBrush x:Key="SystemControlFocusVisualPrimaryBrush" Color="#FF5DC21E"/>
+    <SolidColorBrush x:Key="SystemControlFocusVisualSecondaryBrush" Color="#FF107C10"/>
+    <SolidColorBrush x:Key="FocusVisualPrimaryBrush" Color="#FF5DC21E"/>
+    <SolidColorBrush x:Key="FocusVisualSecondaryBrush" Color="#FF107C10"/>
+    <Thickness x:Key="FocusVisualPrimaryThickness">4</Thickness>
+    <Thickness x:Key="FocusVisualSecondaryThickness">2</Thickness>
+  </Application.Resources>
 </Application>

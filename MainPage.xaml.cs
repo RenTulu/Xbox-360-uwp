@@ -23,6 +23,7 @@ namespace Lumen
         readonly List<Game> games = new List<Game>();
         readonly List<Tile> tiles = new List<Tile>();
         readonly List<TextBlock> tabLabels = new List<TextBlock>();
+        readonly List<Border> tabFrames = new List<Border>();
         readonly List<KeyValuePair<string, string>> folders = new List<KeyValuePair<string, string>>();
         readonly DispatcherTimer timer = new DispatcherTimer();
         readonly string[] tabs = { "home", "games", "apps", "settings" };
@@ -105,11 +106,21 @@ namespace Lumen
         {
             TabRow.Children.Clear();
             tabLabels.Clear();
+            tabFrames.Clear();
             foreach (var name in tabs)
             {
-                var tb = new TextBlock { Text = name, FontSize = 28, Margin = new Thickness(0, 0, 28, 0), Foreground = Brush(130, 130, 130) };
-                TabRow.Children.Add(tb);
+                var tb = new TextBlock { Text = name, FontSize = 28, Foreground = Brush(130, 130, 130) };
+                var frame = new Border
+                {
+                    Child = tb,
+                    Margin = new Thickness(0, 0, 28, 0),
+                    Padding = new Thickness(2, 0, 2, 4),
+                    BorderThickness = new Thickness(0, 0, 0, 4),
+                    BorderBrush = Brush(0, 0, 0, 0)
+                };
+                TabRow.Children.Add(frame);
                 tabLabels.Add(tb);
+                tabFrames.Add(frame);
             }
             PaintTabs();
         }
@@ -119,8 +130,9 @@ namespace Lumen
             for (int i = 0; i < tabLabels.Count; i++)
             {
                 bool on = i == tab;
-                tabLabels[i].Foreground = on ? Brush(255, 255, 255) : Brush(130, 130, 130);
+                tabLabels[i].Foreground = on ? Brush(16, 124, 16) : Brush(130, 130, 130);
                 tabLabels[i].FontWeight = on ? Windows.UI.Text.FontWeights.SemiBold : Windows.UI.Text.FontWeights.Normal;
+                tabFrames[i].BorderBrush = on ? Brush(93, 194, 30) : Brush(0, 0, 0, 0);
             }
         }
 
@@ -337,6 +349,17 @@ namespace Lumen
 
         Border MakeTile(Tile t, Brush bg)
         {
+            var glow = new Border
+            {
+                Width = t.W + 16,
+                Height = t.H + 16,
+                Background = Brush(93, 194, 30, 70),
+                Visibility = Visibility.Collapsed
+            };
+            Canvas.SetLeft(glow, t.X - 8);
+            Canvas.SetTop(glow, t.Y - 8);
+            TileCanvas.Children.Add(glow);
+            t.Glow = glow;
             var border = new Border { Width = t.W, Height = t.H, Background = bg ?? Brush(40, 40, 40) };
             var grid = new Grid();
             grid.Children.Add(new TextBlock
@@ -359,6 +382,17 @@ namespace Lumen
         void AddRail(string title, string action, int index)
         {
             var t = new Tile { Kind = "rail", Title = title, Action = action, X = 0, Y = 8 + index * 92, W = 84, H = 84 };
+            var glow = new Border
+            {
+                Width = t.W + 16,
+                Height = t.H + 16,
+                Background = Brush(93, 194, 30, 90),
+                Visibility = Visibility.Collapsed
+            };
+            Canvas.SetLeft(glow, 0);
+            Canvas.SetTop(glow, t.Y - 8);
+            RailCanvas.Children.Add(glow);
+            t.Glow = glow;
             var border = new Border { Width = t.W, Height = t.H, Background = Brush(63, 174, 42) };
             border.Child = new TextBlock { Text = title, Foreground = Brush(255, 255, 255), FontSize = 13, Margin = new Thickness(8, 0, 4, 8), VerticalAlignment = VerticalAlignment.Bottom };
             Canvas.SetLeft(border, 8);
@@ -374,14 +408,25 @@ namespace Lumen
             {
                 var t = tiles[i];
                 bool on = i == focus;
-                t.Visual.BorderBrush = Brush(255, 255, 255);
-                t.Visual.BorderThickness = new Thickness(on ? 3 : 0);
+                t.Visual.BorderBrush = Brush(93, 194, 30);
+                t.Visual.BorderThickness = new Thickness(on ? 4 : 0);
                 t.Visual.Width = on ? t.W + 8 : t.W;
                 t.Visual.Height = on ? t.H + 8 : t.H;
+                if (t.Glow != null) t.Glow.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
                 if (t.Kind != "rail")
                 {
                     Canvas.SetLeft(t.Visual, on ? t.X - 4 : t.X);
                     Canvas.SetTop(t.Visual, on ? t.Y - 4 : t.Y);
+                }
+                else if (on)
+                {
+                    Canvas.SetLeft(t.Visual, 4);
+                    Canvas.SetTop(t.Visual, t.Y - 4);
+                }
+                else
+                {
+                    Canvas.SetLeft(t.Visual, 8);
+                    Canvas.SetTop(t.Visual, t.Y);
                 }
             }
         }
@@ -872,6 +917,7 @@ namespace Lumen
             public Game Game;
             public double X, Y, W, H;
             public Border Visual;
+            public Border Glow;
         }
 
         struct Pad
