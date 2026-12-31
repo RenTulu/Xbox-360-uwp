@@ -31,6 +31,8 @@ namespace Lumen
         int tab;
         int focus;
         int systemFilter;
+        string settingsSection = "";
+        string gameGroup = "";
         bool bootEnabled = true;
         bool bootSkip;
         bool detailOpen;
@@ -68,6 +70,8 @@ namespace Lumen
         {
             try
             {
+                Theme.ApplyFocusBrushes();
+                ApplyTheme();
                 bootEnabled = Store.GetBool("boot", true);
                 ProfileName.Text = Store.GetString("profile", "player");
                 DrawProfile();
@@ -138,7 +142,7 @@ namespace Lumen
             for (int i = 0; i < tabLabels.Count; i++)
             {
                 bool on = i == tab;
-                tabLabels[i].Foreground = on ? Brush(16, 124, 16) : Brush(130, 130, 130);
+                tabLabels[i].Foreground = on ? Brush(16, 124, 16) : (Theme.Dark ? Brush(190, 190, 190) : Brush(130, 130, 130));
                 tabLabels[i].FontWeight = on ? Windows.UI.Text.FontWeights.SemiBold : Windows.UI.Text.FontWeights.Normal;
                 tabFrames[i].BorderBrush = on ? Brush(93, 194, 30) : Brush(0, 0, 0, 0);
             }
@@ -230,6 +234,7 @@ namespace Lumen
             else if (tab == 1) BuildGames();
             else if (tab == 2) BuildApps();
             else BuildSettings();
+            ApplyTheme();
 
             AddRail("folder", "folder", 0);
             AddRail("scrape", "scrape", 1);
@@ -237,9 +242,15 @@ namespace Lumen
 
             if (focus >= tiles.Count) focus = 0;
             double bottom = 720;
+            double right = 900;
             foreach (var t in tiles)
-                if (t.Kind != "rail") bottom = Math.Max(bottom, t.Y + t.H + 24);
+            {
+                if (t.Kind == "rail") continue;
+                bottom = Math.Max(bottom, t.Y + t.H + 24);
+                right = Math.Max(right, t.X + t.W + 24);
+            }
             TileCanvas.Height = bottom;
+            TileCanvas.Width = right;
             PaintFocus();
             ScrollFocusIntoView();
             HintText.Text = tab == 1 ? "Launch    Y Pin" : "Select";
@@ -269,18 +280,95 @@ namespace Lumen
 
         void BuildGames()
         {
-            var systems = Library.Systems.Where(s => games.Any(g => g.SystemId == s.Id)).ToList();
-            AddAction(systemFilter < 0 || systems.Count == 0 ? "all systems" : systems[Math.Min(systemFilter, systems.Count - 1)].Name, "filter", 0, 0, 150, 150, true);
-            var shown = FilteredGames(systems);
-            double x = 156, y = 0;
-            int col = 1;
-            foreach (var g in shown)
+            double size = Theme.Tile;
+            double step = size + Theme.Gap;
+            var groups = GameGroups();
+            AddSystemTile("all", "ALL", games.Count, "group:", 0, 0, size);
+            for (int i = 0; i < groups.Count; i++)
             {
-                AddGameTile(g, x, y, 150, 150, g.Title);
-                x += 156;
-                if (++col >= 5) { col = 0; x = 0; y += 156; }
+                var g = groups[i];
+                AddSystemTile(g.Id, g.Label, g.Count, "group:" + g.Id, (i + 1) * step, 0, size);
             }
-            if (shown.Count == 0) AddAction("empty library", "folder", 156, 0, 316, 150, false);
+            var shown = ShownGames(groups);
+            double y = step + 8;
+            double x = 0;
+            int col = 0;
+            foreach (var game in shown)
+            {
+                AddGameTile(game, x, y, size, size, game.Title);
+                x += step;
+                if (++col >= 5) { col = 0; x = 0; y += step; }
+            }
+            if (shown.Count == 0) AddAction("empty library", "folder", 0, y, size * 2, size, false);
+        }
+
+        sealed class GameGroup
+        {
+            public string Id;
+            public string Label;
+            public int Count;
+        }
+
+        List<GameGroup> GameGroups()
+        {
+            if (Theme.GroupBy == "emulator")
+            {
+                return games.GroupBy(g => Emulators.Mode(g.SystemId))
+                    .OrderBy(g => g.Key)
+                    .Select(g => new GameGroup { Id = "emu:" + g.Key, Label = g.Key, Count = g.Count() })
+                    .ToList();
+            }
+            return Library.Systems.Where(s => games.Any(g => g.SystemId == s.Id))
+                .Select(s => new GameGroup { Id = s.Id, Label = ShortLabel(s), Count = games.Count(g => g.SystemId == s.Id) })
+                .ToList();
+        }
+
+        static string ShortLabel(SystemInfo s)
+        {
+            switch (s.Id)
+            {
+                case "nes": return "NES";
+                case "snes": return "SNES";
+                case "n64": return "N64";
+                case "gb": return "GB";
+                case "gbc": return "GBC";
+                case "gba": return "GBA";
+                case "genesis": return "GEN";
+                case "sms": return "SMS";
+                case "gg": return "GG";
+                case "ps1": return "PS1";
+                case "ps2": return "PS2";
+                case "psp": return "PSP";
+                case "gamecube": return "GCN";
+                case "wii": return "WII";
+                case "switch": return "SWITCH";
+                case "arcade": return "ARC";
+                case "pce": return "PCE";
+                default: return s.Id.ToUpperInvariant();
+            }
+        }
+
+        List<Game> ShownGames(List<GameGroup> groups)
+        {
+            if (string.IsNullOrEmpty(gameGroup)) return games.ToList();
+            if (gameGroup.StartsWith("emu:"))
+            {
+                var mode = gameGroup.Substring(4);
+                return games.Where(g => Emulators.Mode(g.SystemId) == mode).ToList();
+            }
+            return games.Where(g => g.SystemId == gameGroup).ToList();
+        }
+
+        void CycleGroup(int delta)
+        {
+            var groups = GameGroups();
+            var ids = new List<string> { "" };
+            ids.AddRange(groups.Select(g => g.Id));
+            int i = ids.IndexOf(gameGroup);
+            if (i < 0) i = 0;
+            gameGroup = ids[(i + delta + ids.Count) % ids.Count];
+            focus = 0;
+            RebuildTiles();
         }
 
         void BuildApps()
@@ -294,37 +382,81 @@ namespace Lumen
             AddAction("add app", "add-app", (i % 4) * 156, (i / 4) * 156, 150, 150, false);
         }
 
+        void ApplyTheme()
+        {
+            Root.Background = Theme.PageBrush();
+            var ink = Theme.Dark ? Brush(235, 235, 235) : Brush(42, 42, 42);
+            HintText.Foreground = ink;
+            StatusLine.Foreground = ink;
+            PaintTabs();
+        }
+
         void BuildSettings()
         {
-            AddAction("add folders", "folder", 0, 0, 316, 150, true);
-            AddAction("rescan all", "rescan", 322, 0, 316, 150, true);
-            AddAction("scrape box art", "scrape", 0, 156, 316, 150, true);
-            AddAction(Store.GetBool("boot", true) ? "boot: on" : "boot: off", "toggle-boot", 322, 156, 150, 150, true);
-            AddAction(Store.GetBool("sounds", true) ? "sounds: on" : "sounds: off", "toggle-sound", 478, 156, 160, 150, true);
-            AddAction(Store.GetBool("artBesideGames", false) ? "art: next to games" : "art: local cache", "toggle-art", 0, 312, 316, 150, false);
-            AddAction(Store.GetBool("useScreenScraper", false) ? "screenscraper: on" : "screenscraper: off", "toggle-ss", 322, 312, 150, 150, false);
-            AddAction("ss account", "ss-account", 478, 312, 160, 150, false);
-            AddAction(Store.GetBool("bootSound", true) ? "boot sound: on" : "boot sound: off", "toggle-boot-sound", 0, 468, 150, 84, true);
-            AddAction(Sound.HasCustomBoot() ? "custom boot sound" : "pick boot sound", "pick-boot-sound", 156, 468, 150, 84, true);
-            AddAction("reset boot sound", "reset-boot-sound", 312, 468, 150, 84, false);
-            AddAction("volume " + (int)Math.Round(Sound.Volume * 100), "volume", 468, 468, 150, 84, false);
-            int i = 0;
-            foreach (var sys in Library.Systems)
+            if (string.IsNullOrEmpty(settingsSection))
             {
-                AddAction(sys.Name + " · " + Emulators.Mode(sys.Id), "sys:" + sys.Id, (i % 4) * 156, 558 + (i / 4) * 90, 150, 84, false);
-                i++;
+                AddAction("themes", "section:themes", 0, 0, 316, 150, true);
+                AddAction("boot", "section:boot", 322, 0, 316, 150, true);
+                AddAction("library", "section:library", 0, 156, 316, 150, true);
+                AddAction("emulators", "section:emulators", 322, 156, 316, 150, true);
+                AddAction("controls", "section:controls", 0, 312, 316, 150, false);
+                AddAction("about", "about", 322, 312, 316, 150, false);
+                return;
             }
-            double folderY = 558 + ((Library.Systems.Length + 3) / 4) * 90 + 12;
-            AddAction("system picker", "picker", 0, folderY, 316, 84, false);
-            folderY += 96;
-            for (int f = 0; f < folders.Count; f++)
+            AddAction("back", "section:", 0, 0, 150, 84, true);
+            if (settingsSection == "themes")
             {
-                var label = folders[f].Value;
-                if (label.Length > 24) label = label.Substring(label.Length - 24);
-                double y = folderY + f * 90;
-                AddAction("rescan " + label, "rescan:" + f, 0, y, 470, 84, false);
-                AddAction("remove", "rm:" + f, 476, y, 150, 84, false);
+                AddAction("theme: " + Theme.Name, "cycle-theme", 0, 96, 316, 100, true);
+                AddAction("background: " + Theme.Background, "cycle-bg", 322, 96, 316, 100, true);
+                AddAction("custom image", "pick-bg", 0, 208, 316, 100, false);
+                AddAction("tile size: " + Theme.TileSize, "cycle-tile", 322, 208, 316, 100, false);
+                AddAction("density: " + Theme.Density, "cycle-density", 0, 320, 316, 100, false);
+                AddAction("font: " + Theme.FontSize, "cycle-font", 322, 320, 316, 100, false);
+                AddAction("group by: " + Theme.GroupBy, "cycle-group", 0, 432, 316, 100, true);
+                return;
             }
+            if (settingsSection == "boot")
+            {
+                AddAction(Store.GetBool("boot", true) ? "boot: on" : "boot: off", "toggle-boot", 0, 96, 316, 100, true);
+                AddAction(Store.GetBool("sounds", true) ? "sounds: on" : "sounds: off", "toggle-sound", 322, 96, 316, 100, true);
+                AddAction(Store.GetBool("bootSound", true) ? "boot sound: on" : "boot sound: off", "toggle-boot-sound", 0, 208, 316, 100, true);
+                AddAction(Sound.HasCustomBoot() ? "custom boot sound" : "pick boot sound", "pick-boot-sound", 322, 208, 316, 100, true);
+                AddAction("reset boot sound", "reset-boot-sound", 0, 320, 316, 100, false);
+                AddAction("volume " + (int)Math.Round(Sound.Volume * 100), "volume", 322, 320, 316, 100, false);
+                return;
+            }
+            if (settingsSection == "library")
+            {
+                AddAction("add folders", "folder", 0, 96, 316, 100, true);
+                AddAction("rescan all", "rescan", 322, 96, 316, 100, true);
+                AddAction("scrape box art", "scrape", 0, 208, 316, 100, true);
+                AddAction(Store.GetBool("artBesideGames", false) ? "art: next to games" : "art: local cache", "toggle-art", 322, 208, 316, 100, false);
+                AddAction(Store.GetBool("useScreenScraper", false) ? "screenscraper: on" : "screenscraper: off", "toggle-ss", 0, 320, 316, 100, false);
+                AddAction("ss account", "ss-account", 322, 320, 316, 100, false);
+                AddAction("system picker", "picker", 0, 432, 316, 84, false);
+                for (int f = 0; f < folders.Count; f++)
+                {
+                    var label = folders[f].Value;
+                    if (label.Length > 24) label = label.Substring(label.Length - 24);
+                    double y = 528 + f * 90;
+                    AddAction("rescan " + label, "rescan:" + f, 0, y, 470, 84, false);
+                    AddAction("remove", "rm:" + f, 476, y, 150, 84, false);
+                }
+                return;
+            }
+            if (settingsSection == "emulators")
+            {
+                int i = 0;
+                foreach (var sys in Library.Systems)
+                {
+                    AddAction(sys.Name + " · " + Emulators.Mode(sys.Id), "sys:" + sys.Id, (i % 2) * 322, 96 + (i / 2) * 96, 316, 84, false);
+                    i++;
+                }
+                return;
+            }
+            AddAction("D-pad move   A select   B back", "none", 0, 96, 640, 84, false);
+            AddAction("X or Y tick folders   Start add", "none", 0, 192, 640, 84, false);
+            AddAction("LB RB tabs, or systems on games", "none", 0, 288, 640, 84, false);
         }
 
         List<Game> RecentGames()
@@ -355,8 +487,144 @@ namespace Lumen
         void AddAction(string title, string action, double x, double y, double w, double h, bool green)
         {
             var t = new Tile { Kind = green ? "green" : "plain", Title = title, Action = action, X = x, Y = y, W = w, H = h };
-            MakeTile(t, green ? Brush(63, 174, 42) : Brush(70, 70, 70));
+            var accent = Theme.Accent;
+            MakeTile(t, green ? new SolidColorBrush(accent) : Brush(70, 70, 70));
             tiles.Add(t);
+        }
+
+        void AddSystemTile(string id, string label, int count, string action, double x, double y, double size)
+        {
+            var t = new Tile { Kind = "system", Title = label, Action = action, X = x, Y = y, W = size, H = size };
+            var border = MakeTile(t, new SolidColorBrush(Theme.Accent));
+            var grid = (Grid)border.Child;
+            var custom = CustomIcon(id);
+            if (custom != null)
+                grid.Children.Insert(0, new Image { Source = custom, Stretch = Stretch.Uniform, Margin = new Thickness(18, 12, 18, 36) });
+            else
+                grid.Children.Insert(0, DrawController(id, label, size));
+            var badge = new Border
+            {
+                Background = Brush(16, 16, 16, 180),
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(8, 8, 0, 0),
+                Padding = new Thickness(6, 2, 6, 2),
+                Child = new TextBlock { Text = label + "  " + count, Foreground = Brush(255, 255, 255), FontSize = 12 }
+            };
+            grid.Children.Add(badge);
+            tiles.Add(t);
+        }
+
+        static BitmapImage CustomIcon(string label)
+        {
+            try
+            {
+                var name = (label ?? "").ToLowerInvariant().Replace("emu:", "");
+                var path = System.IO.Path.Combine(Windows.Storage.ApplicationData.Current.LocalFolder.Path, "icons", name + ".png");
+                if (!System.IO.File.Exists(path)) return null;
+                return new BitmapImage(new Uri(path));
+            }
+            catch { return null; }
+        }
+
+        Canvas DrawController(string id, string label, double size)
+        {
+            var canvas = new Canvas { Width = size, Height = size };
+            var ink = Brush(255, 255, 255);
+            var cut = Brush(40, 40, 40);
+            string key = (id ?? "").ToLowerInvariant();
+            double cx = size / 2;
+            if (key == "ps2" || key == "ps1")
+            {
+                AddShape(canvas, new Rectangle { Width = 78, Height = 34, RadiusX = 12, RadiusY = 12, Fill = ink }, cx - 39, 40);
+                AddShape(canvas, new Rectangle { Width = 16, Height = 28, RadiusX = 6, RadiusY = 6, Fill = ink }, cx - 40, 66);
+                AddShape(canvas, new Rectangle { Width = 16, Height = 28, RadiusX = 6, RadiusY = 6, Fill = ink }, cx + 24, 66);
+                AddShape(canvas, new Ellipse { Width = 12, Height = 12, Fill = cut }, cx - 16, 58);
+                AddShape(canvas, new Ellipse { Width = 12, Height = 12, Fill = cut }, cx + 6, 58);
+                AddShape(canvas, new Rectangle { Width = 4, Height = 14, Fill = cut }, cx - 30, 48);
+                AddShape(canvas, new Rectangle { Width = 14, Height = 4, Fill = cut }, cx - 35, 53);
+            }
+            else if (key == "switch")
+            {
+                AddShape(canvas, new Rectangle { Width = 18, Height = 62, RadiusX = 8, RadiusY = 8, Fill = ink }, cx - 40, 34);
+                AddShape(canvas, new Rectangle { Width = 18, Height = 62, RadiusX = 8, RadiusY = 8, Fill = ink }, cx + 22, 34);
+                AddShape(canvas, new Ellipse { Width = 10, Height = 10, Fill = cut }, cx - 36, 44);
+                AddShape(canvas, new Ellipse { Width = 8, Height = 8, Fill = cut }, cx + 27, 42);
+                AddShape(canvas, new Ellipse { Width = 8, Height = 8, Fill = cut }, cx + 27, 54);
+            }
+            else if (key == "gamecube")
+            {
+                AddShape(canvas, new Ellipse { Width = 78, Height = 58, Fill = ink }, cx - 39, 40);
+                AddShape(canvas, new Ellipse { Width = 16, Height = 16, Fill = cut }, cx - 22, 52);
+                AddShape(canvas, new Ellipse { Width = 12, Height = 12, Fill = cut }, cx + 10, 62);
+                AddShape(canvas, new Ellipse { Width = 10, Height = 10, Fill = cut }, cx + 8, 48);
+            }
+            else if (key == "n64")
+            {
+                AddShape(canvas, new Rectangle { Width = 14, Height = 46, RadiusX = 4, RadiusY = 4, Fill = ink }, cx - 36, 40);
+                AddShape(canvas, new Rectangle { Width = 16, Height = 52, RadiusX = 4, RadiusY = 4, Fill = ink }, cx - 8, 36);
+                AddShape(canvas, new Rectangle { Width = 14, Height = 46, RadiusX = 4, RadiusY = 4, Fill = ink }, cx + 22, 40);
+                AddShape(canvas, new Ellipse { Width = 12, Height = 12, Fill = cut }, cx - 6, 58);
+            }
+            else if (key == "snes")
+            {
+                AddShape(canvas, new Rectangle { Width = 88, Height = 36, RadiusX = 14, RadiusY = 14, Fill = ink }, cx - 44, 48);
+                AddShape(canvas, new Rectangle { Width = 4, Height = 14, Fill = cut }, cx - 30, 58);
+                AddShape(canvas, new Rectangle { Width = 14, Height = 4, Fill = cut }, cx - 35, 63);
+                AddShape(canvas, new Ellipse { Width = 8, Height = 8, Fill = cut }, cx + 16, 54);
+                AddShape(canvas, new Ellipse { Width = 8, Height = 8, Fill = cut }, cx + 26, 60);
+                AddShape(canvas, new Ellipse { Width = 8, Height = 8, Fill = cut }, cx + 16, 66);
+                AddShape(canvas, new Ellipse { Width = 8, Height = 8, Fill = cut }, cx + 6, 60);
+            }
+            else if (key == "genesis" || key == "sms" || key == "gg" || key == "pce")
+            {
+                AddShape(canvas, new Rectangle { Width = 84, Height = 38, RadiusX = 16, RadiusY = 16, Fill = ink }, cx - 42, 48);
+                AddShape(canvas, new Ellipse { Width = 14, Height = 14, Fill = cut }, cx - 30, 60);
+                AddShape(canvas, new Ellipse { Width = 8, Height = 8, Fill = cut }, cx + 8, 62);
+                AddShape(canvas, new Ellipse { Width = 8, Height = 8, Fill = cut }, cx + 18, 62);
+                AddShape(canvas, new Ellipse { Width = 8, Height = 8, Fill = cut }, cx + 28, 62);
+            }
+            else if (key == "nes")
+            {
+                AddShape(canvas, new Rectangle { Width = 86, Height = 32, Fill = ink }, cx - 43, 50);
+                AddShape(canvas, new Rectangle { Width = 4, Height = 14, Fill = cut }, cx - 30, 58);
+                AddShape(canvas, new Rectangle { Width = 14, Height = 4, Fill = cut }, cx - 35, 63);
+                AddShape(canvas, new Ellipse { Width = 8, Height = 8, Fill = cut }, cx + 16, 62);
+                AddShape(canvas, new Ellipse { Width = 8, Height = 8, Fill = cut }, cx + 28, 62);
+            }
+            else if (key == "gba" || key == "gb" || key == "gbc" || key == "psp")
+            {
+                AddShape(canvas, new Rectangle { Width = 92, Height = 40, RadiusX = 10, RadiusY = 10, Fill = ink }, cx - 46, 46);
+                AddShape(canvas, new Rectangle { Width = 30, Height = 20, Fill = cut }, cx - 15, 56);
+                AddShape(canvas, new Ellipse { Width = 8, Height = 8, Fill = cut }, cx + 24, 56);
+                AddShape(canvas, new Ellipse { Width = 8, Height = 8, Fill = cut }, cx + 34, 62);
+            }
+            else if (key == "wii")
+            {
+                AddShape(canvas, new Rectangle { Width = 22, Height = 74, RadiusX = 8, RadiusY = 8, Fill = ink }, cx - 11, 28);
+                AddShape(canvas, new Rectangle { Width = 4, Height = 12, Fill = cut }, cx - 2, 40);
+                AddShape(canvas, new Rectangle { Width = 12, Height = 4, Fill = cut }, cx - 6, 44);
+                AddShape(canvas, new Ellipse { Width = 8, Height = 8, Fill = cut }, cx - 4, 60);
+            }
+            else
+            {
+                string mark = (label ?? id ?? "?").ToUpperInvariant();
+                if (mark.StartsWith("EMU:")) mark = mark.Substring(4);
+                if (mark.Length > 8) mark = mark.Substring(0, 8);
+                AddShape(canvas, new Rectangle { Width = 70, Height = 44, RadiusX = 6, RadiusY = 6, Stroke = ink, StrokeThickness = 3 }, cx - 35, 42);
+                var text = new TextBlock { Text = mark, Foreground = ink, FontSize = 13, FontWeight = Windows.UI.Text.FontWeights.SemiBold };
+                canvas.Children.Add(text);
+                Canvas.SetLeft(text, cx - 28);
+                Canvas.SetTop(text, 54);
+            }
+            return canvas;
+        }
+
+        static void AddShape(Canvas canvas, FrameworkElement shape, double x, double y)
+        {
+            Canvas.SetLeft(shape, x);
+            Canvas.SetTop(shape, y);
+            canvas.Children.Add(shape);
         }
 
         Border MakeTile(Tile t, Brush bg)
@@ -378,7 +646,7 @@ namespace Lumen
             {
                 Text = t.Title,
                 Foreground = Brush(255, 255, 255),
-                FontSize = t.H > 200 ? 22 : 15,
+                FontSize = t.H > 200 ? Theme.Label + 6 : Theme.Label,
                 Margin = new Thickness(10, 0, 8, 10),
                 VerticalAlignment = VerticalAlignment.Bottom,
                 TextWrapping = TextWrapping.Wrap
@@ -405,7 +673,7 @@ namespace Lumen
             Canvas.SetTop(glow, t.Y - 8);
             RailCanvas.Children.Add(glow);
             t.Glow = glow;
-            var border = new Border { Width = t.W, Height = t.H, Background = Brush(63, 174, 42) };
+            var border = new Border { Width = t.W, Height = t.H, Background = new SolidColorBrush(Theme.Accent) };
             border.Child = new TextBlock { Text = title, Foreground = Brush(255, 255, 255), FontSize = 13, Margin = new Thickness(8, 0, 4, 8), VerticalAlignment = VerticalAlignment.Bottom };
             Canvas.SetLeft(border, 8);
             Canvas.SetTop(border, t.Y);
@@ -510,6 +778,27 @@ namespace Lumen
             _ = Sound.PlayAsync(false);
             if (focus < 0 || focus >= tiles.Count) return;
             var tile = tiles[focus];
+            if (tile.Action == "none") return;
+            if (tile.Action != null && tile.Action.StartsWith("section:"))
+            {
+                settingsSection = tile.Action.Substring(8);
+                focus = 0;
+                RebuildTiles();
+                return;
+            }
+            if (tile.Action != null && tile.Action.StartsWith("group:"))
+            {
+                gameGroup = tile.Action.Length > 6 ? tile.Action.Substring(6) : "";
+                RebuildTiles();
+                return;
+            }
+            if (tile.Action == "cycle-theme") { Theme.Cycle("theme", "green", "green", "blue", "orange", "purple", "red", "dark"); RebuildTiles(); return; }
+            if (tile.Action == "cycle-bg") { Theme.Cycle("background", "gradient", "gradient", "gray", "white", "dark", "custom"); RebuildTiles(); return; }
+            if (tile.Action == "cycle-tile") { Theme.Cycle("tileSize", "medium", "small", "medium", "large"); RebuildTiles(); return; }
+            if (tile.Action == "cycle-density") { Theme.Cycle("density", "normal", "compact", "normal", "roomy"); RebuildTiles(); return; }
+            if (tile.Action == "cycle-font") { Theme.Cycle("fontSize", "medium", "small", "medium", "large"); RebuildTiles(); return; }
+            if (tile.Action == "cycle-group") { Theme.Cycle("groupBy", "console", "console", "emulator"); gameGroup = ""; RebuildTiles(); return; }
+            if (tile.Action == "pick-bg") { await PickBackgroundAsync(); return; }
             if (tile.Action == "launch" && tile.Game != null) { await LaunchGameAsync(tile.Game); return; }
             if (tile.Action == "folder")
             {
@@ -954,6 +1243,33 @@ namespace Lumen
             return string.Join("\n", lines);
         }
 
+        async Task PickBackgroundAsync()
+        {
+            modalOpen = true;
+            try
+            {
+                var picker = new Windows.Storage.Pickers.FileOpenPicker
+                {
+                    SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.ComputerFolder,
+                    ViewMode = Windows.Storage.Pickers.PickerViewMode.Thumbnail
+                };
+                picker.FileTypeFilter.Add(".png");
+                picker.FileTypeFilter.Add(".jpg");
+                picker.FileTypeFilter.Add(".jpeg");
+                var file = await picker.PickSingleFileAsync();
+                if (file == null) { StatusLine.Text = "no background image selected"; return; }
+                await file.CopyAsync(Windows.Storage.ApplicationData.Current.LocalFolder, "background.png", Windows.Storage.NameCollisionOption.ReplaceExisting);
+                Theme.Set("background", "custom");
+                StatusLine.Text = "custom background saved";
+                RebuildTiles();
+            }
+            catch (Exception ex)
+            {
+                ShowDetail("background", ex.Message, null);
+            }
+            finally { modalOpen = false; }
+        }
+
         static string DetailsText(Game g)
         {
             return g.SystemName + "\n" + g.Path +
@@ -1084,15 +1400,20 @@ namespace Lumen
                 if (y) _ = PinOrMenuAsync();
                 return;
             }
-            if (lb) ChangeTab(-1);
-            if (rb) ChangeTab(1);
+            if (tab == 1 && (lb || rb)) CycleGroup(lb ? -1 : 1);
+            else
+            {
+                if (lb) ChangeTab(-1);
+                if (rb) ChangeTab(1);
+            }
             if (left) MoveFocus(-1, 0);
             if (right) MoveFocus(1, 0);
             if (up) MoveFocus(0, -1);
             if (down) MoveFocus(0, 1);
             if (a) _ = ActivateAsync();
             if (y) _ = PinOrMenuAsync();
-            if (b && tab != 0) { tab = 0; RebuildTiles(); }
+            if (b && tab == 3 && !string.IsNullOrEmpty(settingsSection)) { settingsSection = ""; focus = 0; RebuildTiles(); }
+            else if (b && tab != 0) { tab = 0; RebuildTiles(); }
         }
 
         static bool Press(bool now, ref bool prev)
