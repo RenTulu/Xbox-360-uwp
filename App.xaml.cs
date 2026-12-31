@@ -1,5 +1,6 @@
 using System;
 using Windows.ApplicationModel.Activation;
+using Windows.UI.Core;
 using Windows.UI.ViewManagement;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
@@ -38,7 +39,16 @@ namespace Lumen
             }
             if (frame.Content == null) frame.Navigate(typeof(MainPage));
             ApplicationView.GetForCurrentView().Title = "Neo360";
+            SystemNavigationManager.GetForCurrentView().BackRequested -= OnBackRequested;
+            SystemNavigationManager.GetForCurrentView().BackRequested += OnBackRequested;
             Window.Current.Activate();
+        }
+
+        void OnBackRequested(object sender, BackRequestedEventArgs e)
+        {
+            e.Handled = true;
+            if (Window.Current.Content is Frame frame && frame.Content is MainPage page)
+                page.HandleBackRequest();
         }
 
         static void ShowError(Exception ex)

@@ -51,6 +51,9 @@ namespace Lumen
         float bootT;
         Game detailGame;
         CancellationTokenSource scrapeCancel;
+        ContentDialog openDialog;
+        DateTime lastBack = DateTime.MinValue;
+        DateTime ignoreBackUntil = DateTime.MinValue;
         Pad prev;
         bool keyA, keyB, keyX, keyY, keyStart, keyLeft, keyRight, keyUp, keyDown, keyLB, keyRB;
         int holdLeft, holdRight, holdUp, holdDown;
@@ -92,6 +95,7 @@ namespace Lumen
 
         public async void OnReturnedFromEmulator()
         {
+            ignoreBackUntil = DateTime.UtcNow.AddSeconds(1.5);
             try
             {
                 StatusLine.Text = "back from the emulator";
@@ -239,6 +243,7 @@ namespace Lumen
             AddRail("folder", "folder", 0);
             AddRail("scrape", "scrape", 1);
             AddRail("about", "about", 2);
+            AddRail("exit", "exit", 3);
 
             if (focus >= tiles.Count) focus = 0;
             double bottom = 720;
@@ -457,6 +462,7 @@ namespace Lumen
             AddAction("D-pad move   A select   B back", "none", 0, 96, 640, 84, false);
             AddAction("X or Y tick folders   Start add", "none", 0, 192, 640, 84, false);
             AddAction("LB RB tabs, or systems on games", "none", 0, 288, 640, 84, false);
+            AddAction("exit Neo360", "exit", 0, 384, 316, 84, true);
         }
 
         List<Game> RecentGames()
@@ -779,6 +785,7 @@ namespace Lumen
             if (focus < 0 || focus >= tiles.Count) return;
             var tile = tiles[focus];
             if (tile.Action == "none") return;
+            if (tile.Action == "exit") { await ConfirmExitAsync(); return; }
             if (tile.Action != null && tile.Action.StartsWith("section:"))
             {
                 settingsSection = tile.Action.Substring(8);
@@ -1004,10 +1011,7 @@ namespace Lumen
             panel.Children.Add(core);
             panel.Children.Add(pfn);
             var dlg = new ContentDialog { Title = sys?.Name ?? id, Content = panel, PrimaryButtonText = "Save", CloseButtonText = "Cancel" };
-            modalOpen = true;
-            ContentDialogResult result;
-            try { result = await dlg.ShowAsync(); }
-            finally { modalOpen = false; }
+            var result = await ShowDialogAsync(dlg);
             if (result != ContentDialogResult.Primary) return;
             Emulators.SetMode(id, mode.SelectedItem as string ?? "retroarch");
             Emulators.SetCore(id, core.Text.Trim());
@@ -1025,10 +1029,7 @@ namespace Lumen
             panel.Children.Add(protocol);
             panel.Children.Add(pfn);
             var dlg = new ContentDialog { Title = "Add app", Content = panel, PrimaryButtonText = "Save", CloseButtonText = "Cancel" };
-            modalOpen = true;
-            ContentDialogResult result;
-            try { result = await dlg.ShowAsync(); }
-            finally { modalOpen = false; }
+            var result = await ShowDialogAsync(dlg);
             if (result != ContentDialogResult.Primary) return;
             if (string.IsNullOrWhiteSpace(name.Text)) return;
             var apps = Apps.Load();
@@ -1050,10 +1051,7 @@ namespace Lumen
             panel.Children.Add(dev);
             panel.Children.Add(devPass);
             var dlg = new ContentDialog { Title = "ScreenScraper account", Content = panel, PrimaryButtonText = "Save", CloseButtonText = "Cancel" };
-            modalOpen = true;
-            ContentDialogResult result;
-            try { result = await dlg.ShowAsync(); }
-            finally { modalOpen = false; }
+            var result = await ShowDialogAsync(dlg);
             if (result != ContentDialogResult.Primary) return;
             Store.SetString("ssUser", user.Text.Trim());
             if (!string.IsNullOrEmpty(pass.Password)) Store.SetString("ssPass", pass.Password);
@@ -1364,6 +1362,11 @@ namespace Lumen
                 if (a || start) bootSkip = true;
                 return;
             }
+            if (b)
+            {
+                HandleBackRequest();
+                return;
+            }
             if (modalOpen) return;
             if (browseOpen)
             {
@@ -1372,30 +1375,12 @@ namespace Lumen
                 if (a) _ = BrowseActivateAsync();
                 if (x || y) ToggleBrowseSelect();
                 if (start) _ = AddBrowseSelectionAsync();
-                if (b) _ = BrowseBackAsync();
                 return;
             }
-            if (scanOpen)
-            {
-                if (b) scanCancel?.Cancel();
-                return;
-            }
-            if (scrapeOpen)
-            {
-                if (b) scrapeCancel?.Cancel();
-                return;
-            }
+            if (scanOpen) return;
+            if (scrapeOpen) return;
             if (detailOpen)
             {
-                if (b)
-                {
-                    HideDetail();
-                    if (browseOpen)
-                    {
-                        BrowseRoot.Visibility = Visibility.Visible;
-                        HomeRoot.Visibility = Visibility.Collapsed;
-                    }
-                }
                 if (a && detailGame != null) _ = LaunchGameAsync(detailGame);
                 if (y) _ = PinOrMenuAsync();
                 return;
@@ -1412,8 +1397,91 @@ namespace Lumen
             if (down) MoveFocus(0, 1);
             if (a) _ = ActivateAsync();
             if (y) _ = PinOrMenuAsync();
-            if (b && tab == 3 && !string.IsNullOrEmpty(settingsSection)) { settingsSection = ""; focus = 0; RebuildTiles(); }
-            else if (b && tab != 0) { tab = 0; RebuildTiles(); }
+        }
+
+        public void HandleBackRequest()
+        {
+            if (DateTime.UtcNow < ignoreBackUntil) return;
+            if ((DateTime.UtcNow - lastBack).TotalMilliseconds < 350) return;
+            lastBack = DateTime.UtcNow;
+
+            if (openDialog != null)
+            {
+                openDialog.Hide();
+                return;
+            }
+            if (modalOpen) return;
+            if (browseOpen)
+            {
+                _ = BrowseBackAsync();
+                return;
+            }
+            if (scanOpen)
+            {
+                scanCancel?.Cancel();
+                return;
+            }
+            if (scrapeOpen)
+            {
+                scrapeCancel?.Cancel();
+                return;
+            }
+            if (detailOpen)
+            {
+                HideDetail();
+                if (browseOpen)
+                {
+                    BrowseRoot.Visibility = Visibility.Visible;
+                    HomeRoot.Visibility = Visibility.Collapsed;
+                }
+                return;
+            }
+            if (BootRoot.Visibility == Visibility.Visible) return;
+            if (tab == 3 && !string.IsNullOrEmpty(settingsSection))
+            {
+                settingsSection = "";
+                focus = 0;
+                RebuildTiles();
+                return;
+            }
+            if (tab == 1 && !string.IsNullOrEmpty(gameGroup))
+            {
+                gameGroup = "";
+                focus = 0;
+                RebuildTiles();
+                return;
+            }
+            if (tab != 0)
+            {
+                tab = 0;
+                focus = 0;
+                RebuildTiles();
+            }
+        }
+
+        async Task<ContentDialogResult> ShowDialogAsync(ContentDialog dlg)
+        {
+            openDialog = dlg;
+            modalOpen = true;
+            try { return await dlg.ShowAsync(); }
+            finally
+            {
+                modalOpen = false;
+                openDialog = null;
+            }
+        }
+
+        async Task ConfirmExitAsync()
+        {
+            var dlg = new ContentDialog
+            {
+                Title = "Exit Neo360",
+                Content = "Close the frontend?",
+                PrimaryButtonText = "Exit",
+                CloseButtonText = "Cancel"
+            };
+            if (await ShowDialogAsync(dlg) == ContentDialogResult.Primary)
+                Application.Current.Exit();
         }
 
         static bool Press(bool now, ref bool prev)
@@ -1432,6 +1500,13 @@ namespace Lumen
 
         void OnKeyDown(CoreWindow sender, KeyEventArgs e)
         {
+            if (e.VirtualKey == VirtualKey.GamepadB || e.VirtualKey == VirtualKey.Escape)
+            {
+                e.Handled = true;
+                if (!modalOpen) keyB = true;
+                else if (openDialog != null) HandleBackRequest();
+                return;
+            }
             if (modalOpen) return;
             switch (e.VirtualKey)
             {
@@ -1441,8 +1516,6 @@ namespace Lumen
                 case VirtualKey.Down: keyDown = true; break;
                 case VirtualKey.Enter:
                 case VirtualKey.GamepadA: keyA = true; break;
-                case VirtualKey.Escape:
-                case VirtualKey.GamepadB: keyB = true; break;
                 case VirtualKey.GamepadX: keyX = true; break;
                 case VirtualKey.GamepadY: keyY = true; break;
                 case VirtualKey.GamepadMenu: keyStart = true; break;
