@@ -1,5 +1,7 @@
 using System;
+using System.Threading.Tasks;
 using Windows.ApplicationModel.Activation;
+using Windows.Storage;
 using Windows.UI.Core;
 using Windows.UI.ViewManagement;
 using Windows.UI.Xaml;
@@ -14,11 +16,8 @@ namespace Lumen
         {
             InitializeComponent();
             RequiresPointerMode = ApplicationRequiresPointerMode.WhenRequested;
-            UnhandledException += (s, e) =>
-            {
-                e.Handled = true;
-                ShowError(e.Exception);
-            };
+            UnhandledException += OnUnhandled;
+            TaskScheduler.UnobservedTaskException += OnUnobserved;
         }
 
         protected override void OnLaunched(LaunchActivatedEventArgs e) => ShowMain();
@@ -26,7 +25,8 @@ namespace Lumen
         protected override void OnActivated(IActivatedEventArgs args)
         {
             ShowMain();
-            if (Window.Current.Content is Frame frame && frame.Content is MainPage page)
+            if (args != null && args.Kind == ActivationKind.Protocol &&
+                Window.Current.Content is Frame frame && frame.Content is MainPage page)
                 page.OnReturnedFromEmulator();
         }
 
@@ -47,25 +47,65 @@ namespace Lumen
         void OnBackRequested(object sender, BackRequestedEventArgs e)
         {
             e.Handled = true;
-            if (Window.Current.Content is Frame frame && frame.Content is MainPage page)
-                page.HandleBackRequest();
+            try
+            {
+                if (Window.Current.Content is Frame frame && frame.Content is MainPage page)
+                    page.HandleBackRequest();
+            }
+            catch (Exception ex)
+            {
+                Report(ex);
+            }
         }
 
-        static void ShowError(Exception ex)
+        void OnUnhandled(object sender, UnhandledExceptionEventArgs e)
         {
-            Window.Current.Content = new ScrollViewer
+            e.Handled = true;
+            Report(e.Exception);
+        }
+
+        void OnUnobserved(object sender, UnobservedTaskExceptionEventArgs e)
+        {
+            e.SetObserved();
+            Report(e.Exception);
+        }
+
+        static void Report(Exception ex)
+        {
+            try
             {
-                Background = new SolidColorBrush(Windows.UI.Colors.Black),
-                Content = new TextBlock
+                var path = System.IO.Path.Combine(ApplicationData.Current.LocalFolder.Path, "crash.log");
+                System.IO.File.AppendAllText(path, DateTime.Now.ToString("u") + "\n" + ex + "\n\n");
+            }
+            catch { }
+
+            try
+            {
+                if (Window.Current.Content is Frame frame && frame.Content is MainPage page)
                 {
-                    Text = "Neo360 error\n\n" + ex,
-                    Foreground = new SolidColorBrush(Windows.UI.Colors.White),
-                    TextWrapping = TextWrapping.Wrap,
-                    Margin = new Thickness(40),
-                    FontSize = 18
+                    page.ShowCrash(ex == null ? "Unknown error" : ex.ToString());
+                    return;
                 }
-            };
-            Window.Current.Activate();
+            }
+            catch { }
+
+            try
+            {
+                Window.Current.Content = new ScrollViewer
+                {
+                    Background = new SolidColorBrush(Windows.UI.Colors.Black),
+                    Content = new TextBlock
+                    {
+                        Text = "Neo360 error\n\n" + ex,
+                        Foreground = new SolidColorBrush(Windows.UI.Colors.White),
+                        TextWrapping = TextWrapping.Wrap,
+                        Margin = new Thickness(40),
+                        FontSize = 18
+                    }
+                };
+                Window.Current.Activate();
+            }
+            catch { }
         }
     }
 }

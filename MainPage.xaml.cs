@@ -1399,7 +1399,19 @@ namespace Lumen
             if (y) _ = PinOrMenuAsync();
         }
 
+        public void ShowCrash(string text)
+        {
+            try { ShowDetail("Neo360 error", text, null); }
+            catch { StatusLine.Text = "error logged to crash.log"; }
+        }
+
         public void HandleBackRequest()
+        {
+            try { HandleBackCore(); }
+            catch (Exception ex) { ShowCrash(ex.ToString()); }
+        }
+
+        void HandleBackCore()
         {
             if (DateTime.UtcNow < ignoreBackUntil) return;
             if ((DateTime.UtcNow - lastBack).TotalMilliseconds < 350) return;
@@ -1407,7 +1419,7 @@ namespace Lumen
 
             if (openDialog != null)
             {
-                openDialog.Hide();
+                try { openDialog.Hide(); } catch { }
                 return;
             }
             if (modalOpen) return;
