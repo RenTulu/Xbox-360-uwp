@@ -627,17 +627,17 @@ namespace Lumen
             if (pads.Count > 0)
             {
                 var r = pads[0].GetCurrentReading();
-                var b = r.Buttons;
-                edge.A = b.HasFlag(GamepadButtons.A);
-                edge.B = b.HasFlag(GamepadButtons.B);
-                edge.Y = b.HasFlag(GamepadButtons.Y);
-                edge.Start = b.HasFlag(GamepadButtons.Menu);
-                edge.LB = b.HasFlag(GamepadButtons.LeftShoulder);
-                edge.RB = b.HasFlag(GamepadButtons.RightShoulder);
-                edge.Left = b.HasFlag(GamepadButtons.DPadLeft) || r.LeftThumbstickX < -0.6;
-                edge.Right = b.HasFlag(GamepadButtons.DPadRight) || r.LeftThumbstickX > 0.6;
-                edge.Up = b.HasFlag(GamepadButtons.DPadUp) || r.LeftThumbstickY > 0.6;
-                edge.Down = b.HasFlag(GamepadButtons.DPadDown) || r.LeftThumbstickY < -0.6;
+                var buttons = r.Buttons;
+                edge.A = buttons.HasFlag(GamepadButtons.A);
+                edge.B = buttons.HasFlag(GamepadButtons.B);
+                edge.Y = buttons.HasFlag(GamepadButtons.Y);
+                edge.Start = buttons.HasFlag(GamepadButtons.Menu);
+                edge.LB = buttons.HasFlag(GamepadButtons.LeftShoulder);
+                edge.RB = buttons.HasFlag(GamepadButtons.RightShoulder);
+                edge.Left = buttons.HasFlag(GamepadButtons.DPadLeft) || r.LeftThumbstickX < -0.6;
+                edge.Right = buttons.HasFlag(GamepadButtons.DPadRight) || r.LeftThumbstickX > 0.6;
+                edge.Up = buttons.HasFlag(GamepadButtons.DPadUp) || r.LeftThumbstickY > 0.6;
+                edge.Down = buttons.HasFlag(GamepadButtons.DPadDown) || r.LeftThumbstickY < -0.6;
             }
             edge.A |= keyA; edge.B |= keyB; edge.Y |= keyY; edge.Start |= keyStart;
             edge.Left |= keyLeft; edge.Right |= keyRight; edge.Up |= keyUp; edge.Down |= keyDown;
