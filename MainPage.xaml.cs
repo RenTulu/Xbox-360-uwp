@@ -36,13 +36,21 @@ namespace Lumen
         bool detailOpen;
         bool scrapeOpen;
         bool scanOpen;
+        bool browseOpen;
         bool modalOpen;
+        int browseFocus;
+        string browsePath = "";
+        Library.BrowseEntry browseFolder;
+        readonly List<Library.BrowseEntry> browseItems = new List<Library.BrowseEntry>();
+        readonly List<Border> browseVisuals = new List<Border>();
+        readonly Dictionary<string, Library.BrowseEntry> browseSelected = new Dictionary<string, Library.BrowseEntry>(StringComparer.OrdinalIgnoreCase);
+        readonly Stack<Library.BrowseEntry> browseStack = new Stack<Library.BrowseEntry>();
         CancellationTokenSource scanCancel;
         float bootT;
         Game detailGame;
         CancellationTokenSource scrapeCancel;
         Pad prev;
-        bool keyA, keyB, keyY, keyStart, keyLeft, keyRight, keyUp, keyDown, keyLB, keyRB;
+        bool keyA, keyB, keyX, keyY, keyStart, keyLeft, keyRight, keyUp, keyDown, keyLB, keyRB;
         int holdLeft, holdRight, holdUp, holdDown;
         Ellipse bootGlow;
         readonly List<Ellipse> sparks = new List<Ellipse>();
@@ -288,8 +296,8 @@ namespace Lumen
 
         void BuildSettings()
         {
-            AddAction("add folder", "folder", 0, 0, 316, 150, true);
-            AddAction("scan USB", "usb", 322, 0, 316, 150, true);
+            AddAction("add folders", "folder", 0, 0, 316, 150, true);
+            AddAction("rescan all", "rescan", 322, 0, 316, 150, true);
             AddAction("scrape box art", "scrape", 0, 156, 316, 150, true);
             AddAction(Store.GetBool("boot", true) ? "boot: on" : "boot: off", "toggle-boot", 322, 156, 150, 150, true);
             AddAction(Store.GetBool("sounds", true) ? "sounds: on" : "sounds: off", "toggle-sound", 478, 156, 160, 150, true);
@@ -307,11 +315,15 @@ namespace Lumen
                 i++;
             }
             double folderY = 558 + ((Library.Systems.Length + 3) / 4) * 90 + 12;
+            AddAction("system picker", "picker", 0, folderY, 316, 84, false);
+            folderY += 96;
             for (int f = 0; f < folders.Count; f++)
             {
                 var label = folders[f].Value;
-                if (label.Length > 28) label = label.Substring(label.Length - 28);
-                AddAction("remove " + label, "rm:" + f, (f % 2) * 322, folderY + (f / 2) * 90, 316, 84, false);
+                if (label.Length > 24) label = label.Substring(label.Length - 24);
+                double y = folderY + f * 90;
+                AddAction("rescan " + label, "rescan:" + f, 0, y, 470, 84, false);
+                AddAction("remove", "rm:" + f, 476, y, 150, 84, false);
             }
         }
 
@@ -501,6 +513,11 @@ namespace Lumen
             if (tile.Action == "launch" && tile.Game != null) { await LaunchGameAsync(tile.Game); return; }
             if (tile.Action == "folder")
             {
+                await OpenBrowserAsync();
+                return;
+            }
+            if (tile.Action == "picker")
+            {
                 modalOpen = true;
                 string err;
                 try { err = await Library.PickFolderAsync(); }
@@ -510,13 +527,15 @@ namespace Lumen
                 else StatusLine.Text = err;
                 return;
             }
+            if (tile.Action == "rescan" || (tile.Action != null && tile.Action.StartsWith("rescan:")))
+            {
+                await RefreshAsync();
+                if (!scanOpen) ShowDetail("scan finished", ScanSummary(), null);
+                return;
+            }
             if (tile.Action == "usb")
             {
-                StatusLine.Text = "looking for USB drives";
-                var err = await Library.AddRemovableAsync();
-                if (err == "The USB drive is already in the library.") StatusLine.Text = err;
-                else if (err != null) ShowDetail("scan USB", err, null);
-                await RefreshAsync();
+                await OpenBrowserAsync();
                 return;
             }
             if (tile.Action != null && tile.Action.StartsWith("rm:"))
@@ -610,6 +629,7 @@ namespace Lumen
             DetailArt.Source = g?.Art;
             DetailRoot.Visibility = Visibility.Visible;
             HomeRoot.Visibility = Visibility.Collapsed;
+            BrowseRoot.Visibility = Visibility.Collapsed;
             detailOpen = true;
         }
 
@@ -753,6 +773,187 @@ namespace Lumen
             StatusLine.Text = "screenscraper account saved";
         }
 
+        async Task OpenBrowserAsync()
+        {
+            try
+            {
+                browseOpen = true;
+                browseSelected.Clear();
+                browseStack.Clear();
+                browseFolder = null;
+                browsePath = "drives";
+                BrowseRoot.Visibility = Visibility.Visible;
+                HomeRoot.Visibility = Visibility.Collapsed;
+                await LoadBrowseRootsAsync();
+            }
+            catch (Exception ex)
+            {
+                browseOpen = false;
+                BrowseRoot.Visibility = Visibility.Collapsed;
+                HomeRoot.Visibility = Visibility.Visible;
+                ShowDetail("folder browser", ex.Message, null);
+            }
+        }
+
+        async Task LoadBrowseRootsAsync()
+        {
+            browseItems.Clear();
+            browseItems.AddRange(await Library.ListRootsAsync());
+            browseFocus = 0;
+            PaintBrowse();
+        }
+
+        void PaintBrowse()
+        {
+            BrowseCanvas.Children.Clear();
+            browseVisuals.Clear();
+            BrowsePath.Text = string.IsNullOrEmpty(browsePath) ? "drives" : browsePath;
+            BrowseCount.Text = browseSelected.Count + (browseSelected.Count == 1 ? " folder selected" : " folders selected");
+            double y = 0;
+            for (int i = 0; i < browseItems.Count; i++)
+            {
+                var item = browseItems[i];
+                bool on = i == browseFocus;
+                bool ticked = item.Folder != null && browseSelected.ContainsKey(item.Path);
+                var row = new Border
+                {
+                    Width = 1040,
+                    Height = 64,
+                    Background = Brush(on ? (byte)93 : (byte)70, on ? (byte)194 : (byte)70, on ? (byte)30 : (byte)70),
+                    BorderBrush = Brush(93, 194, 30),
+                    BorderThickness = new Thickness(on ? 4 : 0)
+                };
+                var text = new TextBlock
+                {
+                    Text = (ticked ? "[x]  " : "[ ]  ") + item.Name,
+                    Foreground = Brush(255, 255, 255),
+                    FontSize = 20,
+                    Margin = new Thickness(16, 0, 12, 0),
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                row.Child = text;
+                Canvas.SetLeft(row, 0);
+                Canvas.SetTop(row, y);
+                BrowseCanvas.Children.Add(row);
+                browseVisuals.Add(row);
+                y += 72;
+            }
+            BrowseCanvas.Height = Math.Max(600, y + 12);
+            if (browseFocus >= 0 && browseFocus < browseVisuals.Count)
+            {
+                double top = browseFocus * 72;
+                BrowseScroll.ChangeView(null, Math.Max(0, top - 40), null, true);
+            }
+        }
+
+        void MoveBrowse(int delta)
+        {
+            if (browseItems.Count == 0) return;
+            browseFocus = Math.Max(0, Math.Min(browseItems.Count - 1, browseFocus + delta));
+            PaintBrowse();
+        }
+
+        void ToggleBrowseSelect()
+        {
+            if (browseFocus < 0 || browseFocus >= browseItems.Count) return;
+            var item = browseItems[browseFocus];
+            if (item.Folder == null || string.IsNullOrEmpty(item.Path))
+            {
+                StatusLine.Text = "That row is only a notice.";
+                return;
+            }
+            if (browseSelected.ContainsKey(item.Path)) browseSelected.Remove(item.Path);
+            else browseSelected[item.Path] = item;
+            PaintBrowse();
+        }
+
+        async Task BrowseActivateAsync()
+        {
+            try
+            {
+                if (browseFocus < 0 || browseFocus >= browseItems.Count) return;
+                var item = browseItems[browseFocus];
+                if (item.Folder == null) return;
+                var children = await Library.ListChildrenAsync(item.Folder);
+                browseStack.Push(browseFolder);
+                browseFolder = item;
+                browsePath = item.Path;
+                browseItems.Clear();
+                browseItems.AddRange(children);
+                browseFocus = 0;
+                PaintBrowse();
+            }
+            catch (Exception ex)
+            {
+                ShowDetail("folder browser", "Could not open that folder: " + ex.Message, null);
+            }
+        }
+
+        async Task BrowseBackAsync()
+        {
+            try
+            {
+                if (browseFolder == null)
+                {
+                    CloseBrowser();
+                    return;
+                }
+                var parent = browseStack.Count > 0 ? browseStack.Pop() : null;
+                browseFolder = parent;
+                if (parent == null)
+                {
+                    browsePath = "drives";
+                    await LoadBrowseRootsAsync();
+                    return;
+                }
+                browsePath = parent.Path;
+                browseItems.Clear();
+                browseItems.AddRange(await Library.ListChildrenAsync(parent.Folder));
+                browseFocus = 0;
+                PaintBrowse();
+            }
+            catch (Exception ex)
+            {
+                ShowDetail("folder browser", ex.Message, null);
+            }
+        }
+
+        async Task AddBrowseSelectionAsync()
+        {
+            try
+            {
+                if (browseSelected.Count == 0)
+                {
+                    ShowDetail("folder browser", "Tick at least one folder with X or Y, then press Start.", null);
+                    return;
+                }
+                var err = await Library.SaveSelectedFoldersAsync(browseSelected.Values);
+                CloseBrowser();
+                if (err != null) ShowDetail("add folders", err, null);
+                await RefreshAsync();
+                if (err == null) ShowDetail("scan finished", ScanSummary(), null);
+            }
+            catch (Exception ex)
+            {
+                ShowDetail("add folders", ex.Message, null);
+            }
+        }
+
+        void CloseBrowser()
+        {
+            browseOpen = false;
+            BrowseRoot.Visibility = Visibility.Collapsed;
+            HomeRoot.Visibility = Visibility.Visible;
+        }
+
+        string ScanSummary()
+        {
+            var lines = new List<string> { games.Count + " games" };
+            foreach (var group in games.GroupBy(g => g.SystemName).OrderBy(g => g.Key))
+                lines.Add(group.Key + ": " + group.Count());
+            return string.Join("\n", lines);
+        }
+
         static string DetailsText(Game g)
         {
             return g.SystemName + "\n" + g.Path +
@@ -815,6 +1016,7 @@ namespace Lumen
                 var buttons = r.Buttons;
                 edge.A = buttons.HasFlag(GamepadButtons.A);
                 edge.B = buttons.HasFlag(GamepadButtons.B);
+                edge.X = buttons.HasFlag(GamepadButtons.X);
                 edge.Y = buttons.HasFlag(GamepadButtons.Y);
                 edge.Start = buttons.HasFlag(GamepadButtons.Menu);
                 edge.LB = buttons.HasFlag(GamepadButtons.LeftShoulder);
@@ -824,13 +1026,14 @@ namespace Lumen
                 edge.Up = buttons.HasFlag(GamepadButtons.DPadUp) || r.LeftThumbstickY > 0.6;
                 edge.Down = buttons.HasFlag(GamepadButtons.DPadDown) || r.LeftThumbstickY < -0.6;
             }
-            edge.A |= keyA; edge.B |= keyB; edge.Y |= keyY; edge.Start |= keyStart;
+            edge.A |= keyA; edge.B |= keyB; edge.X |= keyX; edge.Y |= keyY; edge.Start |= keyStart;
             edge.Left |= keyLeft; edge.Right |= keyRight; edge.Up |= keyUp; edge.Down |= keyDown;
             edge.LB |= keyLB; edge.RB |= keyRB;
-            keyA = keyB = keyY = keyStart = keyLeft = keyRight = keyUp = keyDown = keyLB = keyRB = false;
+            keyA = keyB = keyX = keyY = keyStart = keyLeft = keyRight = keyUp = keyDown = keyLB = keyRB = false;
 
             bool a = Press(edge.A, ref prev.A);
             bool b = Press(edge.B, ref prev.B);
+            bool x = Press(edge.X, ref prev.X);
             bool y = Press(edge.Y, ref prev.Y);
             bool start = Press(edge.Start, ref prev.Start);
             bool lb = Press(edge.LB, ref prev.LB);
@@ -846,6 +1049,16 @@ namespace Lumen
                 return;
             }
             if (modalOpen) return;
+            if (browseOpen)
+            {
+                if (up) MoveBrowse(-1);
+                if (down) MoveBrowse(1);
+                if (a) _ = BrowseActivateAsync();
+                if (x || y) ToggleBrowseSelect();
+                if (start) _ = AddBrowseSelectionAsync();
+                if (b) _ = BrowseBackAsync();
+                return;
+            }
             if (scanOpen)
             {
                 if (b) scanCancel?.Cancel();
@@ -858,7 +1071,15 @@ namespace Lumen
             }
             if (detailOpen)
             {
-                if (b) HideDetail();
+                if (b)
+                {
+                    HideDetail();
+                    if (browseOpen)
+                    {
+                        BrowseRoot.Visibility = Visibility.Visible;
+                        HomeRoot.Visibility = Visibility.Collapsed;
+                    }
+                }
                 if (a && detailGame != null) _ = LaunchGameAsync(detailGame);
                 if (y) _ = PinOrMenuAsync();
                 return;
@@ -901,6 +1122,7 @@ namespace Lumen
                 case VirtualKey.GamepadA: keyA = true; break;
                 case VirtualKey.Escape:
                 case VirtualKey.GamepadB: keyB = true; break;
+                case VirtualKey.GamepadX: keyX = true; break;
                 case VirtualKey.GamepadY: keyY = true; break;
                 case VirtualKey.GamepadMenu: keyStart = true; break;
                 case VirtualKey.Q: keyLB = true; break;
@@ -922,7 +1144,7 @@ namespace Lumen
 
         struct Pad
         {
-            public bool A, B, Y, Start, LB, RB, Left, Right, Up, Down;
+            public bool A, B, X, Y, Start, LB, RB, Left, Right, Up, Down;
         }
     }
 }

@@ -46,7 +46,7 @@ The package identity is still `Neo360.Frontend`, so this build updates the exist
 
 ## Settings you will likely change
 
-- Add the folder that holds your games, or choose Scan USB. Added folders stay listed in settings, and A on a listed folder removes it.
+- Choose add folders. The folder browser lists LocalState, USB drives, and drive letters. A opens a folder, X or Y ticks it, and Start adds every ticked folder. Settings can rescan or remove each saved folder.
 - For each system, choose RetroArch, the standalone emulator, or file launch. PS2 defaults to XBSX2. Switch defaults to Jadyx. Set the package family name when a launch needs it, including Jadyx.
 - RetroArch cores default to common libretro cores. Change the core from the system tile in settings if your RetroArch install uses a different DLL.
 - ScreenScraper stays off until you enter your own user name, password, developer id, and developer password.

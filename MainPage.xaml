@@ -45,6 +45,21 @@
       </Grid>
     </Grid>
 
+    <Grid x:Name="BrowseRoot" Visibility="Collapsed" Padding="36,24" Background="#F2E6E6E6">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="*"/>
+        <RowDefinition Height="Auto"/>
+      </Grid.RowDefinitions>
+      <TextBlock x:Name="BrowsePath" Text="drives" FontSize="28" Foreground="#FF107C10" TextWrapping="Wrap"/>
+      <TextBlock x:Name="BrowseCount" Grid.Row="1" Text="0 folders selected" FontSize="18" Foreground="#FF1E1E1E" Margin="0,8,0,8"/>
+      <ScrollViewer x:Name="BrowseScroll" Grid.Row="2" IsTabStop="False">
+        <Canvas x:Name="BrowseCanvas" Width="1100" Height="600"/>
+      </ScrollViewer>
+      <TextBlock Grid.Row="3" Text="A open    X or Y select    Start add selected    B up" FontSize="16" Foreground="#FF2A2A2A" Margin="0,10,0,0"/>
+    </Grid>
+
     <Grid x:Name="DetailRoot" Visibility="Collapsed" Padding="40,28" Background="#E6E6E6E6">
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto"/>

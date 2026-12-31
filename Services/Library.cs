@@ -42,6 +42,107 @@ namespace Lumen.Services
 
         public static SystemInfo FindSystem(string id) => Systems.FirstOrDefault(s => s.Id == id);
 
+        public sealed class BrowseEntry
+        {
+            public string Name { get; set; }
+            public string Path { get; set; }
+            public StorageFolder Folder { get; set; }
+        }
+
+        public static async Task<List<BrowseEntry>> ListRootsAsync()
+        {
+            var roots = new List<BrowseEntry>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            bool denied = false;
+
+            void Add(string name, StorageFolder folder)
+            {
+                if (folder == null) return;
+                var path = string.IsNullOrEmpty(folder.Path) ? name : folder.Path;
+                if (!seen.Add(path)) return;
+                roots.Add(new BrowseEntry { Name = name, Path = path, Folder = folder });
+            }
+
+            Add("LocalState", ApplicationData.Current.LocalFolder);
+
+            try
+            {
+                foreach (var device in await KnownFolders.RemovableDevices.GetFoldersAsync())
+                {
+                    Add(string.IsNullOrEmpty(device.Path) ? device.Name : device.Path, device);
+                    try
+                    {
+                        foreach (var child in await device.GetFoldersAsync())
+                            Add(string.IsNullOrEmpty(child.Path) ? child.Name : child.Path, child);
+                    }
+                    catch { }
+                }
+            }
+            catch (Exception)
+            {
+                denied = true;
+            }
+
+            for (char letter = 'D'; letter <= 'Z'; letter++)
+            {
+                var path = letter + ":\\";
+                try
+                {
+                    Add(path, await StorageFolder.GetFolderFromPathAsync(path));
+                }
+                catch (UnauthorizedAccessException) { denied = true; }
+                catch { }
+            }
+
+            foreach (var extra in new[] { @"D:\DevelopmentFiles", @"E:\DevelopmentFiles", @"S:\DevelopmentFiles" })
+            {
+                try { Add("DevelopmentFiles  " + extra, await StorageFolder.GetFolderFromPathAsync(extra)); }
+                catch (UnauthorizedAccessException) { denied = true; }
+                catch { }
+            }
+
+            if (denied && roots.Count <= 1)
+                roots.Insert(0, new BrowseEntry { Name = "Direct drive access was denied. USB and LocalState are still listed.", Path = "", Folder = null });
+            else if (denied)
+                roots.Insert(0, new BrowseEntry { Name = "Some drives were denied. Listed drives can still be opened.", Path = "", Folder = null });
+
+            return roots;
+        }
+
+        public static async Task<List<BrowseEntry>> ListChildrenAsync(StorageFolder folder)
+        {
+            var list = new List<BrowseEntry>();
+            foreach (var child in await folder.GetFoldersAsync())
+            {
+                list.Add(new BrowseEntry
+                {
+                    Name = child.Name,
+                    Path = string.IsNullOrEmpty(child.Path) ? child.Name : child.Path,
+                    Folder = child
+                });
+            }
+            return list.OrderBy(x => x.Name).ToList();
+        }
+
+        public static async Task<string> SaveSelectedFoldersAsync(IEnumerable<BrowseEntry> selected)
+        {
+            int added = 0;
+            foreach (var item in selected)
+            {
+                if (item?.Folder == null || string.IsNullOrEmpty(item.Path)) continue;
+                var paths = Store.GetList("folderPaths");
+                if (!paths.Any(p => string.Equals(p, item.Path, StringComparison.OrdinalIgnoreCase)))
+                {
+                    paths.Add(item.Path);
+                    Store.SetList("folderPaths", paths);
+                    added++;
+                }
+                try { await RememberFolderAsync(item.Folder); } catch { }
+            }
+            if (added == 0) return "Those folders are already in the library.";
+            return null;
+        }
+
         public static async Task<string> PickFolderAsync()
         {
             try
@@ -165,23 +266,33 @@ namespace Lumen.Services
 
         public static async Task RemoveFolderAsync(string token)
         {
+            var paths = Store.GetList("folderPaths");
+            paths.RemoveAll(p => string.Equals(p, token, StringComparison.OrdinalIgnoreCase));
+            Store.SetList("folderPaths", paths);
             var tokens = Store.GetList("folders");
-            tokens.Remove(token);
-            Store.SetList("folders", tokens);
-            try { StorageApplicationPermissions.FutureAccessList.Remove(token); } catch { }
+            if (tokens.Remove(token))
+            {
+                Store.SetList("folders", tokens);
+                try { StorageApplicationPermissions.FutureAccessList.Remove(token); } catch { }
+            }
             await Task.CompletedTask;
         }
 
         public static async Task<List<KeyValuePair<string, string>>> ListFoldersAsync()
         {
             var list = new List<KeyValuePair<string, string>>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var path in Store.GetList("folderPaths"))
+            {
+                if (seen.Add(path)) list.Add(new KeyValuePair<string, string>(path, path));
+            }
             foreach (var t in Store.GetList("folders"))
             {
                 try
                 {
                     var f = await StorageApplicationPermissions.FutureAccessList.GetFolderAsync(t);
                     var label = !string.IsNullOrEmpty(f.Path) ? f.Path : (string.IsNullOrEmpty(f.DisplayName) ? f.Name : f.DisplayName);
-                    list.Add(new KeyValuePair<string, string>(t, label));
+                    if (seen.Add(label)) list.Add(new KeyValuePair<string, string>(t, label));
                 }
                 catch
                 {
@@ -189,6 +300,14 @@ namespace Lumen.Services
                 }
             }
             return list;
+        }
+
+        public static async Task<StorageFolder> OpenSavedFolderAsync(string key)
+        {
+            try { return await StorageFolder.GetFolderFromPathAsync(key); }
+            catch { }
+            try { return await StorageApplicationPermissions.FutureAccessList.GetFolderAsync(key); }
+            catch { return null; }
         }
 
         public static async Task<List<Game>> ScanAsync(IProgress<string> progress, CancellationToken cancel)
@@ -199,16 +318,19 @@ namespace Lumen.Services
                 var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 var exts = Systems.SelectMany(s => s.Extensions).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
                 var opts = new QueryOptions(CommonFileQuery.OrderByName, exts) { FolderDepth = FolderDepth.Deep };
-                var tokens = Store.GetList("folders");
+                var keys = new List<string>();
+                keys.AddRange(Store.GetList("folderPaths"));
+                keys.AddRange(Store.GetList("folders"));
                 int index = 0;
-                foreach (var t in tokens)
+                foreach (var t in keys)
                 {
                     cancel.ThrowIfCancellationRequested();
                     index++;
                     try
                     {
-                        var folder = await StorageApplicationPermissions.FutureAccessList.GetFolderAsync(t);
-                        progress?.Report("Scanning " + index + " / " + tokens.Count + "  " + (folder.Path ?? folder.Name));
+                        var folder = await OpenSavedFolderAsync(t);
+                        if (folder == null) throw new InvalidOperationException("Folder is no longer available: " + t);
+                        progress?.Report("Scanning " + index + " / " + keys.Count + "  " + (folder.Path ?? folder.Name));
                         var files = await folder.CreateFileQueryWithOptions(opts).GetFilesAsync();
                         foreach (var f in files)
                         {
@@ -230,6 +352,8 @@ namespace Lumen.Services
                                 File = f,
                                 Pinned = Store.IsPinned(id)
                             });
+                            if (games.Count % 8 == 0)
+                                progress?.Report(games.Count + " games found  ·  " + sys.Name);
                         }
                     }
                     catch (OperationCanceledException) { throw; }
