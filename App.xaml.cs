@@ -58,7 +58,7 @@ namespace Lumen
             }
         }
 
-        void OnUnhandled(object sender, UnhandledExceptionEventArgs e)
+        void OnUnhandled(object sender, Windows.UI.Xaml.UnhandledExceptionEventArgs e)
         {
             e.Handled = true;
             Report(e.Exception);
