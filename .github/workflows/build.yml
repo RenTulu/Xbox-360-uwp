@@ -49,12 +49,12 @@ jobs:
 
       - name: Restore
         shell: pwsh
-        run: msbuild Lumen.csproj -t:Restore -p:Configuration=Release -p:Platform=x64 "-p:TargetPlatformVersion=$env:SDKVER"
+        run: msbuild Neo360.csproj -t:Restore -p:Configuration=Release -p:Platform=x64 "-p:TargetPlatformVersion=$env:SDKVER"
 
       - name: Build and package (x64)
         shell: pwsh
         run: >
-          msbuild Lumen.csproj /p:Configuration=Release /p:Platform=x64
+          msbuild Neo360.csproj /p:Configuration=Release /p:Platform=x64
           /p:TargetPlatformVersion=$env:SDKVER
           /p:AppxBundle=Never
           /p:UapAppxPackageBuildMode=SideloadOnly

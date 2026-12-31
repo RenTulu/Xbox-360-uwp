@@ -86,7 +86,11 @@ namespace Lumen.Services
 
         public static async Task<bool> PickCustomBootAsync()
         {
-            var picker = new FileOpenPicker { SuggestedStartLocation = PickerLocationId.ComputerFolder };
+            var picker = new FileOpenPicker
+            {
+                SuggestedStartLocation = PickerLocationId.ComputerFolder,
+                ViewMode = PickerViewMode.List
+            };
             picker.FileTypeFilter.Add(".wav");
             picker.FileTypeFilter.Add(".mp3");
             var file = await picker.PickSingleFileAsync();

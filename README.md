@@ -37,16 +37,16 @@ This project is early. It does not include games, BIOS files, firmware, or box a
 2. On the Xbox, open Dev Home and note the Device Portal address.
 3. On a phone or another device on the same network, open that address in a browser.
 4. If asked, trust the console certificate prompt, then sign in with the Device Portal user name and password.
-5. Open **Apps** or the add/install page. Choose the `.msix` (or `.appx`).
+5. Open **Apps** or the add/install page. Choose `Neo360_1.0.x.0_x64.msix`.
 6. Enable the option to select dependency packages and add every file in `Dependencies\x64`, including VCLibs.
 7. Install `Neo360.cer` if Device Portal asks for the certificate.
 8. Launch Neo360 from Dev Home.
 
-If an update is refused, uninstall the previous Neo360 package first. The package version increases on every CI build.
+The package identity is still `Neo360.Frontend`, so this build updates the existing Neo360 install. If Device Portal refuses the update, uninstall the previous package first. Each CI build signs with a new certificate, and the package version increases on every run.
 
 ## Settings you will likely change
 
-- Add the folder that holds your games.
+- Add the folder that holds your games, or choose Scan USB. Added folders stay listed in settings, and A on a listed folder removes it.
 - For each system, choose RetroArch, the standalone emulator, or file launch. PS2 defaults to XBSX2. Switch defaults to Jadyx. Set the package family name when a launch needs it, including Jadyx.
 - RetroArch cores default to common libretro cores. Change the core from the system tile in settings if your RetroArch install uses a different DLL.
 - ScreenScraper stays off until you enter your own user name, password, developer id, and developer password.

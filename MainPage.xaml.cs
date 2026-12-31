@@ -23,6 +23,7 @@ namespace Lumen
         readonly List<Game> games = new List<Game>();
         readonly List<Tile> tiles = new List<Tile>();
         readonly List<TextBlock> tabLabels = new List<TextBlock>();
+        readonly List<KeyValuePair<string, string>> folders = new List<KeyValuePair<string, string>>();
         readonly DispatcherTimer timer = new DispatcherTimer();
         readonly string[] tabs = { "home", "games", "apps", "settings" };
 
@@ -33,6 +34,9 @@ namespace Lumen
         bool bootSkip;
         bool detailOpen;
         bool scrapeOpen;
+        bool scanOpen;
+        bool modalOpen;
+        CancellationTokenSource scanCancel;
         float bootT;
         Game detailGame;
         CancellationTokenSource scrapeCancel;
@@ -45,28 +49,45 @@ namespace Lumen
         public MainPage()
         {
             InitializeComponent();
+            IsTabStop = false;
+            UseSystemFocusVisuals = false;
+            XYFocusKeyboardNavigation = XYFocusKeyboardNavigationMode.Disabled;
             Loaded += OnLoaded;
         }
 
         async void OnLoaded(object sender, RoutedEventArgs e)
         {
-            bootEnabled = Store.GetBool("boot", true);
-            ProfileName.Text = Store.GetString("profile", "player");
-            DrawProfile();
-            BuildTabs();
-            timer.Interval = TimeSpan.FromMilliseconds(16);
-            timer.Tick += OnTick;
-            timer.Start();
-            Window.Current.CoreWindow.KeyDown += OnKeyDown;
-            if (bootEnabled) StartBoot();
-            else FinishBoot();
-            await RefreshAsync();
+            try
+            {
+                bootEnabled = Store.GetBool("boot", true);
+                ProfileName.Text = Store.GetString("profile", "player");
+                DrawProfile();
+                BuildTabs();
+                timer.Interval = TimeSpan.FromMilliseconds(16);
+                timer.Tick += OnTick;
+                timer.Start();
+                Window.Current.CoreWindow.KeyDown += OnKeyDown;
+                if (bootEnabled) StartBoot();
+                else FinishBoot();
+                await RefreshAsync();
+            }
+            catch (Exception ex)
+            {
+                ShowDetail("startup failed", ex.Message, null);
+            }
         }
 
         public async void OnReturnedFromEmulator()
         {
-            StatusLine.Text = "back from the emulator";
-            await RefreshAsync();
+            try
+            {
+                StatusLine.Text = "back from the emulator";
+                await RefreshAsync();
+            }
+            catch (Exception ex)
+            {
+                ShowDetail("refresh failed", ex.Message, null);
+            }
         }
 
         void DrawProfile()
@@ -134,17 +155,48 @@ namespace Lumen
         {
             Sound.StopBoot();
             BootRoot.Visibility = Visibility.Collapsed;
+            BootRoot.IsHitTestVisible = false;
             HomeRoot.Opacity = 1;
             RebuildTiles();
         }
 
         async Task RefreshAsync()
         {
-            games.Clear();
-            games.AddRange(await Library.ScanAsync());
-            foreach (var g in games) await Art.LoadAsync(g);
-            RebuildTiles();
-            StatusLine.Text = games.Count == 0 ? "add a folder or USB drive to begin" : games.Count + " games";
+            scanCancel?.Cancel();
+            scanCancel = new CancellationTokenSource();
+            scanOpen = true;
+            ScanRoot.Visibility = Visibility.Visible;
+            ScanText.Text = "Looking for games";
+            var token = scanCancel.Token;
+            var progress = new Progress<string>(text => ScanText.Text = text);
+            try
+            {
+                var found = await Library.ScanAsync(progress, token);
+                games.Clear();
+                games.AddRange(found);
+                foreach (var g in games)
+                {
+                    token.ThrowIfCancellationRequested();
+                    await Art.LoadAsync(g);
+                }
+                folders.Clear();
+                folders.AddRange(await Library.ListFoldersAsync());
+                StatusLine.Text = games.Count == 0 ? "add a folder or USB drive to begin" : games.Count + " games";
+            }
+            catch (OperationCanceledException)
+            {
+                StatusLine.Text = "scan cancelled";
+            }
+            catch (Exception ex)
+            {
+                ShowDetail("scan failed", ex.Message, null);
+            }
+            finally
+            {
+                scanOpen = false;
+                ScanRoot.Visibility = Visibility.Collapsed;
+                RebuildTiles();
+            }
         }
 
         void RebuildTiles()
@@ -164,7 +216,12 @@ namespace Lumen
             AddRail("about", "about", 2);
 
             if (focus >= tiles.Count) focus = 0;
+            double bottom = 720;
+            foreach (var t in tiles)
+                if (t.Kind != "rail") bottom = Math.Max(bottom, t.Y + t.H + 24);
+            TileCanvas.Height = bottom;
             PaintFocus();
+            ScrollFocusIntoView();
             HintText.Text = tab == 1 ? "Launch    Y Pin" : "Select";
         }
 
@@ -197,7 +254,7 @@ namespace Lumen
             var shown = FilteredGames(systems);
             double x = 156, y = 0;
             int col = 1;
-            foreach (var g in shown.Take(20))
+            foreach (var g in shown)
             {
                 AddGameTile(g, x, y, 150, 150, g.Title);
                 x += 156;
@@ -236,6 +293,13 @@ namespace Lumen
             {
                 AddAction(sys.Name + " · " + Emulators.Mode(sys.Id), "sys:" + sys.Id, (i % 4) * 156, 558 + (i / 4) * 90, 150, 84, false);
                 i++;
+            }
+            double folderY = 558 + ((Library.Systems.Length + 3) / 4) * 90 + 12;
+            for (int f = 0; f < folders.Count; f++)
+            {
+                var label = folders[f].Value;
+                if (label.Length > 28) label = label.Substring(label.Length - 28);
+                AddAction("remove " + label, "rm:" + f, (f % 2) * 322, folderY + (f / 2) * 90, 316, 84, false);
             }
         }
 
@@ -348,8 +412,20 @@ namespace Lumen
             {
                 focus = best;
                 PaintFocus();
+                ScrollFocusIntoView();
                 _ = Sound.PlayAsync(false);
             }
+        }
+
+        void ScrollFocusIntoView()
+        {
+            if (focus < 0 || focus >= tiles.Count) return;
+            var t = tiles[focus];
+            if (t.Kind == "rail") return;
+            double view = TileScroll.ViewportHeight > 0 ? TileScroll.ViewportHeight : 640;
+            double top = TileScroll.VerticalOffset;
+            if (t.Y < top) TileScroll.ChangeView(null, Math.Max(0, t.Y - 8), null, true);
+            else if (t.Y + t.H > top + view) TileScroll.ChangeView(null, t.Y + t.H - view + 8, null, true);
         }
 
         void ChangeTab(int delta)
@@ -362,19 +438,65 @@ namespace Lumen
 
         async Task ActivateAsync()
         {
+            try
+            {
+                await ActivateCoreAsync();
+            }
+            catch (Exception ex)
+            {
+                ShowDetail("action failed", ex.Message, null);
+            }
+        }
+
+        async Task ActivateCoreAsync()
+        {
             _ = Sound.PlayAsync(false);
             if (focus < 0 || focus >= tiles.Count) return;
             var tile = tiles[focus];
             if (tile.Action == "launch" && tile.Game != null) { await LaunchGameAsync(tile.Game); return; }
-            if (tile.Action == "folder") { if (await Library.PickFolderAsync()) await RefreshAsync(); return; }
-            if (tile.Action == "usb") { await Library.AddRemovableAsync(); await RefreshAsync(); return; }
+            if (tile.Action == "folder")
+            {
+                modalOpen = true;
+                string err;
+                try { err = await Library.PickFolderAsync(); }
+                finally { modalOpen = false; }
+                if (err == null) await RefreshAsync();
+                else if (err != "No folder was selected." && err != "That folder is already in the library.") ShowDetail("add folder", err, null);
+                else StatusLine.Text = err;
+                return;
+            }
+            if (tile.Action == "usb")
+            {
+                StatusLine.Text = "looking for USB drives";
+                var err = await Library.AddRemovableAsync();
+                if (err == "The USB drive is already in the library.") StatusLine.Text = err;
+                else if (err != null) ShowDetail("scan USB", err, null);
+                await RefreshAsync();
+                return;
+            }
+            if (tile.Action != null && tile.Action.StartsWith("rm:"))
+            {
+                int i = int.Parse(tile.Action.Substring(3));
+                if (i >= 0 && i < folders.Count)
+                {
+                    await Library.RemoveFolderAsync(folders[i].Key);
+                    await RefreshAsync();
+                }
+                return;
+            }
             if (tile.Action == "scrape") { await StartScrapeAsync(games, true); return; }
             if (tile.Action == "toggle-boot") { Store.SetBool("boot", !Store.GetBool("boot", true)); RebuildTiles(); return; }
             if (tile.Action == "toggle-sound") { Store.SetBool("sounds", !Store.GetBool("sounds", true)); RebuildTiles(); return; }
             if (tile.Action == "toggle-boot-sound") { Store.SetBool("bootSound", !Store.GetBool("bootSound", true)); RebuildTiles(); return; }
             if (tile.Action == "pick-boot-sound")
             {
-                if (await Sound.PickCustomBootAsync()) StatusLine.Text = "custom boot sound saved";
+                modalOpen = true;
+                try
+                {
+                    if (await Sound.PickCustomBootAsync()) StatusLine.Text = "custom boot sound saved";
+                }
+                catch (Exception ex) { ShowDetail("boot sound", ex.Message, null); }
+                finally { modalOpen = false; }
                 RebuildTiles();
                 return;
             }
@@ -528,7 +650,11 @@ namespace Lumen
             panel.Children.Add(core);
             panel.Children.Add(pfn);
             var dlg = new ContentDialog { Title = sys?.Name ?? id, Content = panel, PrimaryButtonText = "Save", CloseButtonText = "Cancel" };
-            if (await dlg.ShowAsync() != ContentDialogResult.Primary) return;
+            modalOpen = true;
+            ContentDialogResult result;
+            try { result = await dlg.ShowAsync(); }
+            finally { modalOpen = false; }
+            if (result != ContentDialogResult.Primary) return;
             Emulators.SetMode(id, mode.SelectedItem as string ?? "retroarch");
             Emulators.SetCore(id, core.Text.Trim());
             Emulators.SetPackage(id, pfn.Text.Trim());
@@ -545,7 +671,11 @@ namespace Lumen
             panel.Children.Add(protocol);
             panel.Children.Add(pfn);
             var dlg = new ContentDialog { Title = "Add app", Content = panel, PrimaryButtonText = "Save", CloseButtonText = "Cancel" };
-            if (await dlg.ShowAsync() != ContentDialogResult.Primary) return;
+            modalOpen = true;
+            ContentDialogResult result;
+            try { result = await dlg.ShowAsync(); }
+            finally { modalOpen = false; }
+            if (result != ContentDialogResult.Primary) return;
             if (string.IsNullOrWhiteSpace(name.Text)) return;
             var apps = Apps.Load();
             apps.Add(new AppShortcut { Name = name.Text.Trim(), Protocol = protocol.Text.Trim(), PackageFamilyName = pfn.Text.Trim() });
@@ -566,7 +696,11 @@ namespace Lumen
             panel.Children.Add(dev);
             panel.Children.Add(devPass);
             var dlg = new ContentDialog { Title = "ScreenScraper account", Content = panel, PrimaryButtonText = "Save", CloseButtonText = "Cancel" };
-            if (await dlg.ShowAsync() != ContentDialogResult.Primary) return;
+            modalOpen = true;
+            ContentDialogResult result;
+            try { result = await dlg.ShowAsync(); }
+            finally { modalOpen = false; }
+            if (result != ContentDialogResult.Primary) return;
             Store.SetString("ssUser", user.Text.Trim());
             if (!string.IsNullOrEmpty(pass.Password)) Store.SetString("ssPass", pass.Password);
             Store.SetString("ssDevId", dev.Text.Trim());
@@ -583,6 +717,12 @@ namespace Lumen
         }
 
         void OnTick(object sender, object e)
+        {
+            try { TickCore(); }
+            catch (Exception ex) { StatusLine.Text = ex.Message; }
+        }
+
+        void TickCore()
         {
             PollPad();
             if (BootRoot.Visibility == Visibility.Visible)
@@ -660,6 +800,12 @@ namespace Lumen
                 if (a || start) bootSkip = true;
                 return;
             }
+            if (modalOpen) return;
+            if (scanOpen)
+            {
+                if (b) scanCancel?.Cancel();
+                return;
+            }
             if (scrapeOpen)
             {
                 if (b) scrapeCancel?.Cancel();
@@ -699,6 +845,7 @@ namespace Lumen
 
         void OnKeyDown(CoreWindow sender, KeyEventArgs e)
         {
+            if (modalOpen) return;
             switch (e.VirtualKey)
             {
                 case VirtualKey.Left: keyLeft = true; break;

@@ -2,12 +2,15 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Lumen.Models;
 using Windows.Storage;
 using Windows.Storage.AccessCache;
 using Windows.Storage.Pickers;
 using Windows.Storage.Search;
+using Windows.UI.Core;
+using Windows.UI.Xaml;
 
 namespace Lumen.Services
 {
@@ -24,13 +27,13 @@ namespace Lumen.Services
             Sys("genesis", "Genesis", "Sega - Mega Drive - Genesis", 1, "genesis_plus_gx_libretro", new[]{".md",".gen",".smd"}, new[]{"genesis","megadrive","mega drive"}),
             Sys("sms", "Master System", "Sega - Master System - Mark III", 2, "genesis_plus_gx_libretro", new[]{".sms"}, new[]{"master system","sms"}),
             Sys("gg", "Game Gear", "Sega - Game Gear", 21, "genesis_plus_gx_libretro", new[]{".gg"}, new[]{"game gear"}),
-            Sys("ps1", "PlayStation", "Sony - PlayStation", 57, "pcsx_rearmed_libretro", new[]{".cue",".pbp",".chd",".m3u",".bin"}, new[]{"ps1","psx"}, "duckstation", "DuckStation", "duckstation", "duckstation.exe"),
+            Sys("ps1", "PlayStation", "Sony - PlayStation", 57, "pcsx_rearmed_libretro", new[]{".cue",".pbp",".chd",".m3u",".bin",".img"}, new[]{"ps1","psx"}, "duckstation", "DuckStation", "duckstation", "duckstation.exe"),
             Sys("ps2", "PlayStation 2", "Sony - PlayStation 2", 58, "pcsx2_libretro", new[]{".iso",".bin",".cue",".chd",".cso",".gz"}, new[]{"ps2","playstation 2"}, "xbsx2", "XBSX2", "xbsx2", "xbsx2.exe"),
             Sys("psp", "PSP", "Sony - PlayStation Portable", 61, "ppsspp_libretro", new[]{".cso",".iso"}, new[]{"psp","playstation portable"}, "ppsspp", "PPSSPP", "ppsspp", "ppsspp.exe"),
             Sys("gamecube", "GameCube", "Nintendo - GameCube", 13, "dolphin_libretro", new[]{".gcm",".gcz",".rvz",".iso",".dol"}, new[]{"gamecube"}, "dolphin", "Dolphin", "dolphin", "dolphin.exe"),
             Sys("wii", "Wii", "Nintendo - Wii", 16, "dolphin_libretro", new[]{".wbfs",".wad",".iso",".rvz"}, new[]{"wii"}, "dolphin", "Dolphin", "dolphin", "dolphin.exe"),
             Sys("switch", "Nintendo Switch", "Nintendo - Nintendo Switch", 225, "", new[]{".nsp",".xci",".nca",".nro"}, new[]{"switch"}, "jadyx", "Jadyx", "jadyx", "", "Switch emulation needs an Xbox Series X|S and your own keys and firmware."),
-            Sys("arcade", "Arcade", "MAME", 75, "fbneo_libretro", new[]{".zip"}, new[]{"arcade","mame","fbneo","fba"}),
+            Sys("arcade", "Arcade", "MAME", 75, "fbneo_libretro", new[]{".zip",".7z"}, new[]{"arcade","mame","fbneo","fba"}),
             Sys("pce", "PC Engine", "NEC - PC Engine - TurboGrafx 16", 31, "mednafen_pce_fast_libretro", new[]{".pce"}, new[]{"pc engine","turbografx","pce"}),
         };
 
@@ -39,12 +42,109 @@ namespace Lumen.Services
 
         public static SystemInfo FindSystem(string id) => Systems.FirstOrDefault(s => s.Id == id);
 
-        public static async Task<bool> PickFolderAsync()
+        public static async Task<string> PickFolderAsync()
         {
-            var picker = new FolderPicker { SuggestedStartLocation = PickerLocationId.ComputerFolder };
+            try
+            {
+                var folder = await PickFolderOnUiAsync();
+                if (folder == null) return "No folder was selected.";
+                var added = await RememberFolderAsync(folder);
+                return added ? null : "That folder is already in the library.";
+            }
+            catch (Exception ex)
+            {
+                return "Could not add that folder: " + ex.Message;
+            }
+        }
+
+        static async Task<StorageFolder> PickFolderOnUiAsync()
+        {
+            var dispatcher = Window.Current?.Dispatcher;
+            if (dispatcher != null && !dispatcher.HasThreadAccess)
+            {
+                StorageFolder picked = null;
+                Exception error = null;
+                var done = new TaskCompletionSource<bool>();
+                await dispatcher.RunAsync(CoreDispatcherPriority.Normal, async () =>
+                {
+                    try { picked = await ShowFolderPickerAsync(); }
+                    catch (Exception ex) { error = ex; }
+                    done.TrySetResult(true);
+                });
+                await done.Task;
+                if (error != null) throw error;
+                return picked;
+            }
+            return await ShowFolderPickerAsync();
+        }
+
+        static async Task<StorageFolder> ShowFolderPickerAsync()
+        {
+            var picker = new FolderPicker
+            {
+                SuggestedStartLocation = PickerLocationId.ComputerFolder,
+                ViewMode = PickerViewMode.List
+            };
             picker.FileTypeFilter.Add("*");
-            var folder = await picker.PickSingleFolderAsync();
-            if (folder == null) return false;
+            return await picker.PickSingleFolderAsync();
+        }
+
+        public static async Task<string> AddRemovableAsync()
+        {
+            try
+            {
+                IReadOnlyList<StorageFolder> devices;
+                try
+                {
+                    devices = await KnownFolders.RemovableDevices.GetFoldersAsync();
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    return "USB access was denied. Check that removable storage is allowed for Neo360.";
+                }
+
+                var roots = new List<StorageFolder>();
+                foreach (var device in devices)
+                {
+                    roots.Add(device);
+                    try
+                    {
+                        foreach (var child in await device.GetFoldersAsync())
+                        {
+                            if (LooksLikeDriveRoot(child)) roots.Add(child);
+                        }
+                    }
+                    catch { }
+                }
+
+                if (roots.Count == 0)
+                    return "No USB drive was found. Plug in a drive, then choose Scan USB again.";
+
+                int added = 0;
+                foreach (var folder in roots)
+                {
+                    if (await RememberFolderAsync(folder)) added++;
+                }
+                if (added == 0) return "The USB drive is already in the library.";
+                return null;
+            }
+            catch (Exception ex)
+            {
+                return "Could not scan USB: " + ex.Message;
+            }
+        }
+
+        static bool LooksLikeDriveRoot(StorageFolder folder)
+        {
+            var path = folder.Path ?? "";
+            var name = folder.Name ?? "";
+            if (path.Length >= 2 && path[1] == ':') return true;
+            if (name.Length >= 2 && name[1] == ':') return true;
+            return name.Equals("D", StringComparison.OrdinalIgnoreCase) || name.Equals("E", StringComparison.OrdinalIgnoreCase);
+        }
+
+        static async Task<bool> RememberFolderAsync(StorageFolder folder)
+        {
             var tokens = Store.GetList("folders");
             foreach (var t in tokens)
             {
@@ -52,6 +152,9 @@ namespace Lumen.Services
                 {
                     var existing = await StorageApplicationPermissions.FutureAccessList.GetFolderAsync(t);
                     if (existing.IsEqual(folder)) return false;
+                    if (!string.IsNullOrEmpty(existing.Path) && !string.IsNullOrEmpty(folder.Path) &&
+                        string.Equals(existing.Path, folder.Path, StringComparison.OrdinalIgnoreCase))
+                        return false;
                 }
                 catch { }
             }
@@ -60,29 +163,13 @@ namespace Lumen.Services
             return true;
         }
 
-        public static async Task AddRemovableAsync()
+        public static async Task RemoveFolderAsync(string token)
         {
-            try
-            {
-                var devices = await KnownFolders.RemovableDevices.GetFoldersAsync();
-                var tokens = Store.GetList("folders");
-                foreach (var folder in devices)
-                {
-                    bool known = false;
-                    foreach (var t in tokens)
-                    {
-                        try
-                        {
-                            var existing = await StorageApplicationPermissions.FutureAccessList.GetFolderAsync(t);
-                            if (existing.IsEqual(folder)) { known = true; break; }
-                        }
-                        catch { }
-                    }
-                    if (!known) tokens.Add(StorageApplicationPermissions.FutureAccessList.Add(folder));
-                }
-                Store.SetList("folders", tokens);
-            }
-            catch { }
+            var tokens = Store.GetList("folders");
+            tokens.Remove(token);
+            Store.SetList("folders", tokens);
+            try { StorageApplicationPermissions.FutureAccessList.Remove(token); } catch { }
+            await Task.CompletedTask;
         }
 
         public static async Task<List<KeyValuePair<string, string>>> ListFoldersAsync()
@@ -93,46 +180,66 @@ namespace Lumen.Services
                 try
                 {
                     var f = await StorageApplicationPermissions.FutureAccessList.GetFolderAsync(t);
-                    list.Add(new KeyValuePair<string, string>(t, string.IsNullOrEmpty(f.Path) ? f.DisplayName : f.Path));
+                    var label = !string.IsNullOrEmpty(f.Path) ? f.Path : (string.IsNullOrEmpty(f.DisplayName) ? f.Name : f.DisplayName);
+                    list.Add(new KeyValuePair<string, string>(t, label));
                 }
-                catch { }
+                catch
+                {
+                    list.Add(new KeyValuePair<string, string>(t, "missing folder"));
+                }
             }
             return list;
         }
 
-        public static async Task<List<Game>> ScanAsync()
+        public static async Task<List<Game>> ScanAsync(IProgress<string> progress, CancellationToken cancel)
         {
-            var games = new List<Game>();
-            var exts = Systems.SelectMany(s => s.Extensions).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-            var opts = new QueryOptions(CommonFileQuery.OrderByName, exts) { FolderDepth = FolderDepth.Deep };
-            foreach (var t in Store.GetList("folders"))
+            return await Task.Run(async () =>
             {
-                try
+                var games = new List<Game>();
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var exts = Systems.SelectMany(s => s.Extensions).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                var opts = new QueryOptions(CommonFileQuery.OrderByName, exts) { FolderDepth = FolderDepth.Deep };
+                var tokens = Store.GetList("folders");
+                int index = 0;
+                foreach (var t in tokens)
                 {
-                    var folder = await StorageApplicationPermissions.FutureAccessList.GetFolderAsync(t);
-                    foreach (var f in await folder.CreateFileQueryWithOptions(opts).GetFilesAsync())
+                    cancel.ThrowIfCancellationRequested();
+                    index++;
+                    try
                     {
-                        var sys = Detect(f);
-                        if (sys == null) continue;
-                        var title = Path.GetFileNameWithoutExtension(f.Name);
-                        games.Add(new Game
+                        var folder = await StorageApplicationPermissions.FutureAccessList.GetFolderAsync(t);
+                        progress?.Report("Scanning " + index + " / " + tokens.Count + "  " + (folder.Path ?? folder.Name));
+                        var files = await folder.CreateFileQueryWithOptions(opts).GetFilesAsync();
+                        foreach (var f in files)
                         {
-                            Id = sys.Id + "|" + (string.IsNullOrEmpty(f.Path) ? f.Name : f.Path),
-                            Title = title,
-                            FileName = f.Name,
-                            SystemId = sys.Id,
-                            SystemName = sys.Name,
-                            ThumbSystem = sys.ThumbSystem,
-                            ScreenScraperId = sys.ScreenScraperId,
-                            Path = f.Path,
-                            File = f,
-                            Pinned = Store.IsPinned(sys.Id + "|" + (string.IsNullOrEmpty(f.Path) ? f.Name : f.Path))
-                        });
+                            cancel.ThrowIfCancellationRequested();
+                            var sys = Detect(f);
+                            if (sys == null) continue;
+                            var id = sys.Id + "|" + (string.IsNullOrEmpty(f.Path) ? f.Name : f.Path);
+                            if (!seen.Add(id)) continue;
+                            games.Add(new Game
+                            {
+                                Id = id,
+                                Title = Path.GetFileNameWithoutExtension(f.Name),
+                                FileName = f.Name,
+                                SystemId = sys.Id,
+                                SystemName = sys.Name,
+                                ThumbSystem = sys.ThumbSystem,
+                                ScreenScraperId = sys.ScreenScraperId,
+                                Path = f.Path,
+                                File = f,
+                                Pinned = Store.IsPinned(id)
+                            });
+                        }
+                    }
+                    catch (OperationCanceledException) { throw; }
+                    catch (Exception ex)
+                    {
+                        progress?.Report("Could not scan a folder: " + ex.Message);
                     }
                 }
-                catch { }
-            }
-            return games.OrderBy(g => g.SystemName).ThenBy(g => g.Title).ToList();
+                return games.OrderBy(g => g.SystemName).ThenBy(g => g.Title).ToList();
+            }, cancel);
         }
 
         static SystemInfo Detect(StorageFile file)
