@@ -94,9 +94,9 @@
       </StackPanel>
     </Grid>
 
-    <Grid x:Name="MyGamesRoot" Visibility="Collapsed">
+    <Grid x:Name="MyGamesRoot" Visibility="Collapsed" Background="#FFD6DCD6">
       <Canvas x:Name="MyGamesBg" IsHitTestVisible="False"/>
-      <StackPanel x:Name="MyGamesList" Margin="48,72,0,0" Width="300" VerticalAlignment="Center"/>
+      <StackPanel x:Name="MyGamesList" Margin="48,72,0,0" Width="300" HorizontalAlignment="Left" VerticalAlignment="Center"/>
       <StackPanel x:Name="MyGamesHeading" HorizontalAlignment="Right" Margin="0,48,48,0">
         <TextBlock x:Name="MyGamesTitle" Text="All Games" FontSize="42" Foreground="#FF1E1E1E" HorizontalAlignment="Right" FontFamily="Segoe UI Light"/>
         <TextBlock x:Name="MyGamesSubtitle" Text="0 games" FontSize="18" Foreground="#FF3A3A3A" HorizontalAlignment="Right"/>

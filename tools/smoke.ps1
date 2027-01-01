@@ -132,7 +132,7 @@ Send-Smoke "A" | Out-Null
 $state = Wait-Ready
 Shot "02-home"
 
-# Tabs
+# Tabs. Games opens My Games, where RB changes category, so leave with B.
 Send-Smoke "RB" | Out-Null
 Start-Sleep -Milliseconds 500
 Send-Smoke "PING" | Out-Null
@@ -144,13 +144,14 @@ Start-Sleep -Milliseconds 500
 Send-Smoke "PING" | Out-Null
 $state = Read-State
 if ($state["mygames"] -eq "1") { Fail "B did not leave My Games." }
-Send-Smoke "RB" | Out-Null
-Send-Smoke "RB" | Out-Null
+Send-Smoke "LB" | Out-Null
+Send-Smoke "LB" | Out-Null
+Start-Sleep -Milliseconds 400
+Send-Smoke "PING" | Out-Null
 Shot "04-apps"
-Send-Smoke "B" | Out-Null
-Send-Smoke "RB" | Out-Null
-Send-Smoke "RB" | Out-Null
-Send-Smoke "RB" | Out-Null
+Send-Smoke "LB" | Out-Null
+Start-Sleep -Milliseconds 400
+Send-Smoke "PING" | Out-Null
 Shot "05-settings"
 
 # Settings pages and themes. Root focus starts on themes.
@@ -190,6 +191,13 @@ Start-Sleep -Milliseconds 800
 Send-Smoke "PING" | Out-Null
 $state = Read-State
 if ($state["browse"] -ne "1") { Fail "Folder browser did not open." }
+$rootDeadline = (Get-Date).AddSeconds(20)
+do {
+  Start-Sleep -Milliseconds 300
+  Send-Smoke "PING" | Out-Null
+  $state = Read-State
+} while (-not $state["browseNames"] -and (Get-Date) -lt $rootDeadline)
+if (-not $state["browseNames"]) { Fail "Folder browser listed no drives." }
 Shot "13-browser-roots"
 
 function Move-BrowseTo([string]$name) {
@@ -211,6 +219,8 @@ Start-Sleep -Milliseconds 600
 Shot "14-browser-localstate"
 Move-BrowseTo "smoke-roms"
 Send-Smoke "X" | Out-Null
+Start-Sleep -Milliseconds 400
+Send-Smoke "PING" | Out-Null
 $state = Read-State
 if ($state["selected"] -ne "1") { Fail "Multi-select did not tick the fixture folder." }
 Shot "15-browser-selected"
@@ -221,13 +231,16 @@ do {
   Assert-Alive
   $state = Read-State
 } while ($state["scan"] -eq "1" -and (Get-Date) -lt $scanDeadline)
+Send-Smoke "PING" | Out-Null
+$state = Read-State
 if ([int]$state["games"] -lt 4) { Fail "Fixture scan found $($state['games']) games, expected at least 4." }
 if ($state["detail"] -eq "1") { Send-Smoke "B" | Out-Null }
 Shot "16-after-scan"
 
 # My Games navigation: categories must move with down and with RB.
 Send-Smoke "RB" | Out-Null
-Start-Sleep -Milliseconds 400
+Start-Sleep -Milliseconds 500
+Send-Smoke "PING" | Out-Null
 $state = Read-State
 if ($state["mygames"] -ne "1") { Fail "My Games did not open after the scan." }
 $before = $state["categoryIndex"]
@@ -248,9 +261,11 @@ Send-Smoke "LB" | Out-Null
 Send-Smoke "UP" | Out-Null
 # Walk to a category that has games, then move the cover.
 for ($i = 0; $i -lt 8; $i++) {
+  Send-Smoke "PING" | Out-Null
   $state = Read-State
   if ($state["cover"]) { break }
   Send-Smoke "DOWN" | Out-Null
+  Start-Sleep -Milliseconds 300
 }
 $coverBefore = (Read-State)["coverIndex"]
 Send-Smoke "RIGHT" | Out-Null
