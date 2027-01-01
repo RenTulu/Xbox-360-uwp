@@ -205,12 +205,12 @@ namespace Lumen
             MyGamesBg.Children.Add(wash);
             var glow = new Ellipse
             {
-                Width = w * 0.85,
-                Height = h * 0.95,
+                Width = w * 0.62,
+                Height = h * 0.78,
                 Fill = new SolidColorBrush(Color.FromArgb(90, ar, ag, ab))
             };
-            Canvas.SetLeft(glow, w * 0.35);
-            Canvas.SetTop(glow, h * 0.05);
+            Canvas.SetLeft(glow, w * 0.34);
+            Canvas.SetTop(glow, h * 0.12);
             MyGamesBg.Children.Add(glow);
             double ringStep = Math.Min(w, h) / 10;
             for (int i = 1; i <= 7; i++)

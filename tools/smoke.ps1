@@ -180,7 +180,10 @@ Send-Smoke "DOWN" | Out-Null
 Send-Smoke "A" | Out-Null
 Shot "11-settings-controls"
 Send-Smoke "B" | Out-Null
+Start-Sleep -Milliseconds 450
 Send-Smoke "B" | Out-Null
+Start-Sleep -Milliseconds 450
+Send-Smoke "PING" | Out-Null
 Assert-Alive
 Shot "12-home-after-settings"
 
