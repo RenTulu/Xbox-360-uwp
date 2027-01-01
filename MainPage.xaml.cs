@@ -117,6 +117,19 @@ namespace Lumen
             }
         }
 
+        public void OnResumed()
+        {
+            try
+            {
+                if (!timer.IsEnabled) timer.Start();
+                StatusLine.Text = "ready";
+            }
+            catch (Exception ex)
+            {
+                ShowDetail("resume failed", ex.Message, null);
+            }
+        }
+
         public async void OnReturnedFromEmulator()
         {
             ignoreBackUntil = DateTime.UtcNow.AddSeconds(1.5);

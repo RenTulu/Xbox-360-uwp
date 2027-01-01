@@ -139,8 +139,10 @@ $state = Read-State
 if ($state["mygames"] -ne "1") { Fail "Games tab did not open My Games." }
 Shot "03-my-games"
 Send-Smoke "B" | Out-Null
-Start-Sleep -Milliseconds 300
-Assert-Alive
+Start-Sleep -Milliseconds 400
+Send-Smoke "PING" | Out-Null
+$state = Read-State
+if ($state["mygames"] -eq "1") { Fail "B did not leave My Games." }
 Send-Smoke "RB" | Out-Null
 Send-Smoke "RB" | Out-Null
 Shot "04-apps"
@@ -181,6 +183,7 @@ Assert-Alive
 Shot "12-home-after-settings"
 
 # Empty library: the featured home tile opens the folder browser.
+for ($i = 0; $i -lt 6; $i++) { Send-Smoke "LEFT" | Out-Null }
 Send-Smoke "A" | Out-Null
 Start-Sleep -Milliseconds 800
 $state = Read-State

@@ -35,7 +35,7 @@ namespace Lumen
             try
             {
                 if (Window.Current?.Content is Frame frame && frame.Content is MainPage page)
-                    page.OnReturnedFromEmulator();
+                    page.OnResumed();
             }
             catch (Exception ex)
             {

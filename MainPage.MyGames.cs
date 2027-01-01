@@ -166,12 +166,26 @@ namespace Lumen
             myCoverIndex = Catalog.MoveIndex(myCoverIndex, 0, Math.Max(1, myCovers.Count));
             if (myCovers.Count == 0) myCoverIndex = 0;
 
+            LayoutMyGamesChrome();
             PaintMyGamesBackground();
             PaintMyGamesList();
             PaintMyGamesCarousel();
             MyGamesTitle.Text = CategoryLabel(id);
             MyGamesSubtitle.Text = myCovers.Count == 1 ? "1 game" : myCovers.Count + " games";
             PaintMyGamesStatus();
+        }
+
+        void LayoutMyGamesChrome()
+        {
+            double w = ActualWidth > 0 ? ActualWidth : 1280;
+            double h = ActualHeight > 0 ? ActualHeight : 720;
+            double mx = Math.Max(36, w * 0.05);
+            double my = Math.Max(28, h * 0.05);
+            MyGamesList.Margin = new Thickness(mx, my + 24, 0, my + 70);
+            MyGamesList.Width = Math.Max(220, w * 0.30);
+            MyGamesHeading.Margin = new Thickness(0, my, mx, 0);
+            MyGamesCarousel.Margin = new Thickness(mx + MyGamesList.Width + 12, my + 90, mx, my + 80);
+            MyGamesStatus.Margin = new Thickness(mx, 0, mx, my + 36);
         }
 
         void PaintMyGamesBackground()
@@ -186,14 +200,14 @@ namespace Lumen
             {
                 Width = w,
                 Height = h,
-                Fill = new SolidColorBrush(Color.FromArgb(255, 28, 32, 30))
+                Fill = new SolidColorBrush(Color.FromArgb(255, 214, 220, 214))
             };
             MyGamesBg.Children.Add(wash);
             var glow = new Ellipse
             {
-                Width = w * 0.9,
-                Height = h * 0.9,
-                Fill = new SolidColorBrush(Color.FromArgb(70, ar, ag, ab))
+                Width = w * 0.85,
+                Height = h * 0.95,
+                Fill = new SolidColorBrush(Color.FromArgb(90, ar, ag, ab))
             };
             Canvas.SetLeft(glow, w * 0.35);
             Canvas.SetTop(glow, h * 0.05);
@@ -249,7 +263,7 @@ namespace Lumen
                 {
                     Text = CategoryLabel(id),
                     FontSize = size,
-                    Foreground = new SolidColorBrush(on ? Colors.White : Color.FromArgb(255, fade, fade, fade)),
+                    Foreground = new SolidColorBrush(on ? Color.FromArgb(255, 20, 20, 20) : Color.FromArgb(255, (byte)(40 + (255 - fade) / 3), (byte)(40 + (255 - fade) / 3), (byte)(40 + (255 - fade) / 3))),
                     FontWeight = on ? Windows.UI.Text.FontWeights.SemiBold : Windows.UI.Text.FontWeights.Normal,
                     VerticalAlignment = VerticalAlignment.Center
                 });
@@ -278,7 +292,7 @@ namespace Lumen
                 var empty = new TextBlock
                 {
                     Text = myCategoryId != null && myCategoryId.StartsWith("emu:") ? "No games for this emulator. A opens it." : "No games in this category.",
-                    Foreground = new SolidColorBrush(Colors.White),
+                    Foreground = new SolidColorBrush(Color.FromArgb(255, 30, 30, 30)),
                     FontSize = 22
                 };
                 Canvas.SetLeft(empty, 20);

@@ -96,22 +96,22 @@
 
     <Grid x:Name="MyGamesRoot" Visibility="Collapsed">
       <Canvas x:Name="MyGamesBg" IsHitTestVisible="False"/>
-      <StackPanel x:Name="MyGamesList" Margin="72,80,0,0" Width="420" VerticalAlignment="Center"/>
-      <StackPanel HorizontalAlignment="Right" Margin="0,64,80,0">
-        <TextBlock x:Name="MyGamesTitle" Text="All Games" FontSize="48" Foreground="White" HorizontalAlignment="Right" FontFamily="Segoe UI Light"/>
-        <TextBlock x:Name="MyGamesSubtitle" Text="0 games" FontSize="20" Foreground="#FFD0D0D0" HorizontalAlignment="Right"/>
+      <StackPanel x:Name="MyGamesList" Margin="48,72,0,0" Width="300" VerticalAlignment="Center"/>
+      <StackPanel x:Name="MyGamesHeading" HorizontalAlignment="Right" Margin="0,48,48,0">
+        <TextBlock x:Name="MyGamesTitle" Text="All Games" FontSize="42" Foreground="#FF1E1E1E" HorizontalAlignment="Right" FontFamily="Segoe UI Light"/>
+        <TextBlock x:Name="MyGamesSubtitle" Text="0 games" FontSize="18" Foreground="#FF3A3A3A" HorizontalAlignment="Right"/>
       </StackPanel>
-      <Canvas x:Name="MyGamesCarousel" Margin="420,210,40,120"/>
-      <TextBlock x:Name="MyGamesStatus" Text="" Foreground="White" FontSize="18" Margin="72,0,0,78" VerticalAlignment="Bottom"/>
+      <Canvas x:Name="MyGamesCarousel" Margin="340,150,24,110"/>
+      <TextBlock x:Name="MyGamesStatus" Text="" Foreground="#FF1E1E1E" FontSize="18" Margin="48,0,0,72" VerticalAlignment="Bottom"/>
       <StackPanel Orientation="Horizontal" Margin="72,0,0,28" VerticalAlignment="Bottom">
         <Border Width="26" Height="26" CornerRadius="13" Background="#FF3FAE2A" Margin="0,0,8,0"><TextBlock Text="A" Foreground="White" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
-        <TextBlock Text="Select" Foreground="White" FontSize="16" VerticalAlignment="Center" Margin="0,0,18,0"/>
+        <TextBlock Text="Select" Foreground="#FF1E1E1E" FontSize="16" VerticalAlignment="Center" Margin="0,0,18,0"/>
         <Border Width="26" Height="26" CornerRadius="13" Background="#FFC43A3A" Margin="0,0,8,0"><TextBlock Text="B" Foreground="White" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
-        <TextBlock Text="Back" Foreground="White" FontSize="16" VerticalAlignment="Center" Margin="0,0,18,0"/>
+        <TextBlock Text="Back" Foreground="#FF1E1E1E" FontSize="16" VerticalAlignment="Center" Margin="0,0,18,0"/>
         <Border Width="26" Height="26" CornerRadius="13" Background="#FFD6B000" Margin="0,0,8,0"><TextBlock Text="Y" Foreground="White" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
-        <TextBlock Text="Pin" Foreground="White" FontSize="16" VerticalAlignment="Center" Margin="0,0,18,0"/>
+        <TextBlock Text="Pin" Foreground="#FF1E1E1E" FontSize="16" VerticalAlignment="Center" Margin="0,0,18,0"/>
         <Border Width="26" Height="26" CornerRadius="13" Background="#FF2B7CD3" Margin="0,0,8,0"><TextBlock Text="X" Foreground="White" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
-        <TextBlock Text="Rescrape" Foreground="White" FontSize="16" VerticalAlignment="Center"/>
+        <TextBlock Text="Rescrape" Foreground="#FF1E1E1E" FontSize="16" VerticalAlignment="Center"/>
       </StackPanel>
     </Grid>
 
