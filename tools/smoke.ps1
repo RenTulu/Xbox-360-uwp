@@ -134,12 +134,13 @@ Shot "02-home"
 
 # Tabs
 Send-Smoke "RB" | Out-Null
-Start-Sleep -Milliseconds 400
+Start-Sleep -Milliseconds 500
+Send-Smoke "PING" | Out-Null
 $state = Read-State
 if ($state["mygames"] -ne "1") { Fail "Games tab did not open My Games." }
 Shot "03-my-games"
 Send-Smoke "B" | Out-Null
-Start-Sleep -Milliseconds 400
+Start-Sleep -Milliseconds 500
 Send-Smoke "PING" | Out-Null
 $state = Read-State
 if ($state["mygames"] -eq "1") { Fail "B did not leave My Games." }
@@ -186,6 +187,7 @@ Shot "12-home-after-settings"
 for ($i = 0; $i -lt 6; $i++) { Send-Smoke "LEFT" | Out-Null }
 Send-Smoke "A" | Out-Null
 Start-Sleep -Milliseconds 800
+Send-Smoke "PING" | Out-Null
 $state = Read-State
 if ($state["browse"] -ne "1") { Fail "Folder browser did not open." }
 Shot "13-browser-roots"
@@ -230,13 +232,15 @@ $state = Read-State
 if ($state["mygames"] -ne "1") { Fail "My Games did not open after the scan." }
 $before = $state["categoryIndex"]
 Send-Smoke "DOWN" | Out-Null
-Start-Sleep -Milliseconds 250
+Start-Sleep -Milliseconds 400
+Send-Smoke "PING" | Out-Null
 $state = Read-State
 if ($state["categoryIndex"] -eq $before) { Fail "D-pad down did not change the My Games category." }
 Shot "17-category-down"
 $before = $state["categoryIndex"]
 Send-Smoke "RB" | Out-Null
-Start-Sleep -Milliseconds 250
+Start-Sleep -Milliseconds 400
+Send-Smoke "PING" | Out-Null
 $state = Read-State
 if ($state["categoryIndex"] -eq $before) { Fail "RB did not change the My Games category." }
 Shot "18-category-rb"
@@ -255,7 +259,8 @@ Shot "19-cover-right"
 Send-Smoke "Y" | Out-Null
 Shot "20-pinned"
 Send-Smoke "B" | Out-Null
-Start-Sleep -Milliseconds 300
+Start-Sleep -Milliseconds 500
+Send-Smoke "PING" | Out-Null
 Assert-Alive
 $state = Read-State
 if ($state["mygames"] -eq "1") { Fail "B did not leave My Games." }
