@@ -240,7 +240,13 @@ do {
 Send-Smoke "PING" | Out-Null
 $state = Read-State
 if ([int]$state["games"] -lt 4) { Fail "Fixture scan found $($state['games']) games, expected at least 4." }
-if ($state["detail"] -eq "1") { Send-Smoke "B" | Out-Null }
+if ($state["detail"] -eq "1") {
+  Send-Smoke "B" | Out-Null
+  Start-Sleep -Milliseconds 450
+  Send-Smoke "PING" | Out-Null
+  $state = Read-State
+}
+if ($state["detail"] -eq "1") { Fail "B did not close the scan summary." }
 Shot "16-after-scan"
 
 # My Games navigation: categories must move with down and with RB.
