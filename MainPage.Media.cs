@@ -600,6 +600,7 @@ namespace Lumen
             return t.ToString(@"m\:ss");
         }
 
+        public bool PlayerOverlayVisible => playerOverlay;
         public bool PlayerIsOpen => playerOpen;
         public bool PlayerIsPaused => playerPaused;
         public bool MediaIsOpen => mediaOpen;

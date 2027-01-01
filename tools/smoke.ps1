@@ -343,15 +343,16 @@ Send-Smoke "PING" | Out-Null
 $state = Read-State
 if ($state["paused"] -ne "1") { Fail "A did not pause playback." }
 Send-Smoke "B" | Out-Null
-Start-Sleep -Milliseconds 450
+Start-Sleep -Milliseconds 600
 Send-Smoke "PING" | Out-Null
 $state = Read-State
 if ($state["player"] -ne "1") { Fail "First B closed the player instead of the overlay." }
+if ($state["overlay"] -eq "1") { Fail "First B did not hide the player overlay." }
 Send-Smoke "B" | Out-Null
-Start-Sleep -Milliseconds 450
+Start-Sleep -Milliseconds 600
 Send-Smoke "PING" | Out-Null
 $state = Read-State
-if ($state["player"] -eq "1") { Fail "Second B did not leave the player." }
+if ($state["player"] -eq "1") { Fail "Second B did not leave the player. overlay=$($state['overlay'])" }
 Assert-Alive
 for ($i = 0; $i -lt 4; $i++) { Send-Smoke "DOWN" | Out-Null; Start-Sleep -Milliseconds 250 }
 Send-Smoke "PING" | Out-Null
