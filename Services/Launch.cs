@@ -32,17 +32,9 @@ namespace Lumen.Services
             if (string.IsNullOrEmpty(path))
                 return "This game has no file path the emulator can open.";
 
-            string uriText;
-            if (sys.Id == "switch")
-            {
-                uriText = "jadyx:?game=" + Uri.EscapeDataString(path) + "&launchOnExit=" + Uri.EscapeDataString("neo360:");
-            }
-            else
-            {
-                // RetroPass standalone form: protocol:?cmd=exe "path"&launchOnExit=frontend:
-                var cmd = sys.StandaloneExe + " \"" + path + "\"";
-                uriText = sys.StandaloneProtocol + ":?cmd=" + Uri.EscapeDataString(cmd) + "&launchOnExit=" + Uri.EscapeDataString("neo360:");
-            }
+            string uriText = sys.Id == "switch"
+                ? Catalog.BuildJadyxUri(path)
+                : Catalog.BuildStandaloneUri(sys.StandaloneProtocol, sys.StandaloneExe, path);
 
             var launched = await TryUriAsync(uriText);
             if (launched)
@@ -110,8 +102,7 @@ namespace Lumen.Services
             if (!core.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
                 core += ".dll";
 
-            var cmd = "retroarch -L cores\\" + core + " \"" + path + "\"";
-            var uri = new Uri("retroarch:?cmd=" + Uri.EscapeDataString(cmd) + "&launchOnExit=" + Uri.EscapeDataString("neo360:"));
+            var uri = new Uri(Catalog.BuildRetroArchUri(core, path));
             try
             {
                 var ok = await Launcher.LaunchUriAsync(uri);

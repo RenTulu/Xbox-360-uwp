@@ -12,9 +12,7 @@ namespace Lumen.Services
     {
         public static string Safe(string s)
         {
-            if (string.IsNullOrEmpty(s)) return "game";
-            foreach (var c in "&*/:`<>?\\|\"") s = s.Replace(c, '_');
-            return s;
+            return Catalog.SafeArtName(s);
         }
 
         public static string CacheName(Game g) => Safe(g.SystemId + "_" + g.Title) + ".png";

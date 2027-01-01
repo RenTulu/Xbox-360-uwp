@@ -93,7 +93,17 @@ namespace Lumen.Services
             };
             picker.FileTypeFilter.Add(".wav");
             picker.FileTypeFilter.Add(".mp3");
-            var file = await picker.PickSingleFileAsync();
+            StorageFile file = null;
+            try { file = await picker.PickSingleFileAsync(); }
+            catch { file = null; }
+            if (file == null)
+            {
+                foreach (var name in new[] { "boot.wav", "boot.mp3" })
+                {
+                    file = await ApplicationData.Current.LocalFolder.TryGetItemAsync(name) as StorageFile;
+                    if (file != null) break;
+                }
+            }
             if (file == null) return false;
             var ext = (file.FileType ?? ".wav").ToLowerInvariant();
             if (ext != ".wav" && ext != ".mp3") return false;
