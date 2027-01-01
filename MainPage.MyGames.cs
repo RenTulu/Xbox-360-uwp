@@ -212,7 +212,7 @@ namespace Lumen
             Canvas.SetLeft(glow, w * 0.35);
             Canvas.SetTop(glow, h * 0.05);
             MyGamesBg.Children.Add(glow);
-            double ringStep = Math.Min(w, h) / 8;
+            double ringStep = Math.Min(w, h) / 10;
             for (int i = 1; i <= 7; i++)
             {
                 var ring = new Ellipse
@@ -223,8 +223,8 @@ namespace Lumen
                     StrokeThickness = 2,
                     Fill = null
                 };
-                Canvas.SetLeft(ring, w * 0.62 - ring.Width / 2);
-                Canvas.SetTop(ring, h * 0.42 - ring.Height / 2);
+                Canvas.SetLeft(ring, w * 0.58 - ring.Width / 2);
+                Canvas.SetTop(ring, h * 0.48 - ring.Height / 2);
                 MyGamesBg.Children.Add(ring);
             }
         }

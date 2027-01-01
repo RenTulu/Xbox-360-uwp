@@ -149,7 +149,7 @@ Send-Smoke "LB" | Out-Null
 Start-Sleep -Milliseconds 400
 Send-Smoke "PING" | Out-Null
 Shot "04-apps"
-Send-Smoke "LB" | Out-Null
+Send-Smoke "RB" | Out-Null
 Start-Sleep -Milliseconds 400
 Send-Smoke "PING" | Out-Null
 Shot "05-settings"
@@ -202,6 +202,7 @@ Shot "13-browser-roots"
 
 function Move-BrowseTo([string]$name) {
   for ($i = 0; $i -lt 40; $i++) {
+    Send-Smoke "PING" | Out-Null
     $state = Read-State
     $names = @()
     if ($state["browseNames"]) { $names = $state["browseNames"].Split(";") }
@@ -209,13 +210,15 @@ function Move-BrowseTo([string]$name) {
     [int]::TryParse($state["browseFocus"], [ref]$focus) | Out-Null
     if ($focus -ge 0 -and $focus -lt $names.Count -and $names[$focus] -eq $name) { return }
     Send-Smoke "DOWN" | Out-Null
+    Start-Sleep -Milliseconds 250
   }
   Fail "Could not focus browser row $name"
 }
 
 Move-BrowseTo "LocalState"
 Send-Smoke "A" | Out-Null
-Start-Sleep -Milliseconds 600
+Start-Sleep -Milliseconds 800
+Send-Smoke "PING" | Out-Null
 Shot "14-browser-localstate"
 Move-BrowseTo "smoke-roms"
 Send-Smoke "X" | Out-Null
