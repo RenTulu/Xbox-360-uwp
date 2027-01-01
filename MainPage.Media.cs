@@ -27,7 +27,6 @@ namespace Lumen
         int mediaCategoryIndex;
         int mediaCoverIndex;
         bool mediaOpen;
-        bool browseMedia;
         bool playerOpen;
         bool playerOverlay = true;
         bool playerPaused;
