@@ -19,6 +19,7 @@ namespace Lumen
         bool smokeA, smokeB, smokeX, smokeY, smokeStart, smokeLB, smokeRB, smokeLeft, smokeRight, smokeUp, smokeDown;
         bool smokeBusy;
         int smokeStateTick;
+        int smokeBSeen;
 
         void StartSmokeIfRequested()
         {
@@ -161,6 +162,7 @@ namespace Lumen
             sb.Append("iptvCount=").Append(IptvCount).Append('\n');
             sb.Append("player=").Append(PlayerIsOpen ? "1" : "0").Append('\n');
             sb.Append("overlay=").Append(PlayerOverlayVisible ? "1" : "0").Append('\n');
+            sb.Append("bSeen=").Append(smokeBSeen).Append('\n');
             sb.Append("paused=").Append(PlayerIsPaused ? "1" : "0").Append('\n');
             sb.Append("playerTitle=").Append(PlayerTitleText).Append('\n');
             File.WriteAllText(Path.Combine(ApplicationData.Current.LocalFolder.Path, "neo360-smoke.state"), sb.ToString());

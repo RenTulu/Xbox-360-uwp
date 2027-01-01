@@ -1497,6 +1497,7 @@ namespace Lumen
             }
             if (b)
             {
+                smokeBSeen++;
                 if (playerOpen) HandlePlayerInput(false, true, false, false, false, false, false, false, false, false);
                 else HandleBackRequest();
                 return;
