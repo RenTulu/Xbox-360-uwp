@@ -60,7 +60,7 @@ namespace Lumen
             var playlist = Store.GetString("iptvPlaylist");
             if (string.IsNullOrWhiteSpace(playlist))
             {
-                var local = Path.Combine(ApplicationData.Current.LocalFolder.Path, "playlist.m3u");
+                var local = System.IO.Path.Combine(ApplicationData.Current.LocalFolder.Path, "playlist.m3u");
                 if (File.Exists(local)) playlist = local;
             }
             if (string.IsNullOrWhiteSpace(playlist)) return;
@@ -330,10 +330,10 @@ namespace Lumen
                 if (string.IsNullOrEmpty(item.Path) || item.Path.StartsWith("http", StringComparison.OrdinalIgnoreCase)) return null;
                 foreach (var ext in new[] { ".jpg", ".png", ".jpeg" })
                 {
-                    var side = Path.ChangeExtension(item.Path, ext);
+                    var side = System.IO.Path.ChangeExtension(item.Path, ext);
                     if (File.Exists(side)) return side;
                 }
-                var frame = Path.Combine(ApplicationData.Current.LocalFolder.Path, "media-art", SafeName(item.Id) + ".png");
+                var frame = System.IO.Path.Combine(ApplicationData.Current.LocalFolder.Path, "media-art", SafeName(item.Id) + ".png");
                 if (File.Exists(frame)) return frame;
             }
             catch { }
@@ -342,7 +342,7 @@ namespace Lumen
 
         static string SafeName(string id)
         {
-            foreach (var c in Path.GetInvalidFileNameChars()) id = id.Replace(c, '_');
+            foreach (var c in System.IO.Path.GetInvalidFileNameChars()) id = id.Replace(c, '_');
             return id;
         }
 
