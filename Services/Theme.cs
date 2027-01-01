@@ -21,8 +21,7 @@ namespace Lumen.Services
         public static string Cycle(string key, string fallback, params string[] values)
         {
             var current = Store.GetString(key, fallback);
-            int i = Array.IndexOf(values, current);
-            var next = values[(i + 1 + values.Length) % values.Length];
+            var next = Catalog.Cycle(current, values);
             Store.SetString(key, next);
             return next;
         }
@@ -31,15 +30,8 @@ namespace Lumen.Services
         {
             get
             {
-                switch (Name)
-                {
-                    case "blue": return Color.FromArgb(255, 43, 124, 211);
-                    case "orange": return Color.FromArgb(255, 224, 122, 31);
-                    case "purple": return Color.FromArgb(255, 122, 74, 211);
-                    case "red": return Color.FromArgb(255, 196, 58, 58);
-                    case "dark": return Color.FromArgb(255, 93, 194, 30);
-                    default: return Color.FromArgb(255, 63, 174, 42);
-                }
+                Catalog.AccentRgb(Name, out var r, out var g, out var b);
+                return Color.FromArgb(255, r, g, b);
             }
         }
 

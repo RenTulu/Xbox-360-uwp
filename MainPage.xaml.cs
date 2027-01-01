@@ -39,6 +39,8 @@ namespace Lumen
         bool scrapeOpen;
         bool scanOpen;
         bool browseOpen;
+        bool myGamesOpen;
+        string myCategoryId = "all";
         bool modalOpen;
         int browseFocus;
         string browsePath = "";
@@ -67,6 +69,26 @@ namespace Lumen
             UseSystemFocusVisuals = false;
             XYFocusKeyboardNavigation = XYFocusKeyboardNavigationMode.Disabled;
             Loaded += OnLoaded;
+            SizeChanged += OnSizeChanged;
+        }
+
+        void OnSizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            ApplySafeArea();
+            if (myGamesOpen) PaintMyGames();
+            else if (BootRoot.Visibility != Visibility.Visible && tiles.Count > 0)
+                RebuildTiles();
+        }
+
+        void ApplySafeArea()
+        {
+            double w = ActualWidth > 0 ? ActualWidth : 1280;
+            double h = ActualHeight > 0 ? ActualHeight : 720;
+            double mx = Math.Max(48, w * 0.05);
+            double my = Math.Max(32, h * 0.05);
+            HomeRoot.Padding = new Thickness(mx, my, mx, my);
+            BrowseRoot.Padding = new Thickness(mx, my, mx, my);
+            DetailRoot.Padding = new Thickness(mx, my, mx, my);
         }
 
         async void OnLoaded(object sender, RoutedEventArgs e)
@@ -74,7 +96,9 @@ namespace Lumen
             try
             {
                 Theme.ApplyFocusBrushes();
+                ApplySafeArea();
                 ApplyTheme();
+                StartSmokeIfRequested();
                 bootEnabled = Store.GetBool("boot", true);
                 ProfileName.Text = Store.GetString("profile", "player");
                 DrawProfile();
@@ -90,6 +114,19 @@ namespace Lumen
             catch (Exception ex)
             {
                 ShowDetail("startup failed", ex.Message, null);
+            }
+        }
+
+        public void OnResumed()
+        {
+            try
+            {
+                if (!timer.IsEnabled) timer.Start();
+                StatusLine.Text = "ready";
+            }
+            catch (Exception ex)
+            {
+                ShowDetail("resume failed", ex.Message, null);
             }
         }
 
@@ -235,7 +272,11 @@ namespace Lumen
             PaintTabs();
 
             if (tab == 0) BuildHome();
-            else if (tab == 1) BuildGames();
+            else if (tab == 1)
+            {
+                OpenMyGames();
+                return;
+            }
             else if (tab == 2) BuildApps();
             else BuildSettings();
             ApplyTheme();
@@ -267,7 +308,7 @@ namespace Lumen
             var pinned = games.Where(g => g.Pinned).ToList();
             var featured = recent.FirstOrDefault() ?? pinned.FirstOrDefault() ?? games.FirstOrDefault();
             AddGameTile(featured, 0, 0, 316, 316, featured == null ? "no games yet" : featured.Title);
-            AddAction("Recent", "recent", 322, 0, 150, 150, true);
+            AddAction("my games", "mygames", 322, 0, 150, 150, true);
             AddAction("My Pins", "pins", 322, 156, 150, 150, true);
             int i = 0;
             foreach (var g in pinned.Take(4))
@@ -288,14 +329,18 @@ namespace Lumen
             double size = Theme.Tile;
             double step = size + Theme.Gap;
             var groups = GameGroups();
+            double avail = TileScroll.ViewportWidth > 8 ? TileScroll.ViewportWidth : Math.Max(640, ActualWidth - 220);
+            int cols = Math.Max(1, (int)(avail / step));
             AddSystemTile("all", "ALL", games.Count, "group:", 0, 0, size);
             for (int i = 0; i < groups.Count; i++)
             {
                 var g = groups[i];
-                AddSystemTile(g.Id, g.Label, g.Count, "group:" + g.Id, (i + 1) * step, 0, size);
+                int slot = i + 1;
+                AddSystemTile(g.Id, g.Label, g.Count, "group:" + g.Id, (slot % cols) * step, (slot / cols) * step, size);
             }
             var shown = ShownGames(groups);
-            double y = step + 8;
+            int systemRows = (groups.Count / cols) + 1;
+            double y = systemRows * step + 8;
             double x = 0;
             int col = 0;
             foreach (var game in shown)
@@ -723,13 +768,14 @@ namespace Lumen
             var cur = tiles[focus];
             int best = focus;
             double bestScore = 1e9;
-            double cx = cur.X + cur.W / 2 + (cur.Kind == "rail" ? 900 : 0);
+            double railBase = Math.Max(TileCanvas.Width, 900);
+            double cx = cur.X + cur.W / 2 + (cur.Kind == "rail" ? railBase : 0);
             double cy = cur.Y + cur.H / 2;
             for (int i = 0; i < tiles.Count; i++)
             {
                 if (i == focus) continue;
                 var t = tiles[i];
-                double tx = t.X + t.W / 2 + (t.Kind == "rail" ? 900 : 0);
+                double tx = t.X + t.W / 2 + (t.Kind == "rail" ? railBase : 0);
                 double ty = t.Y + t.H / 2;
                 double vx = tx - cx, vy = ty - cy;
                 if (dx < 0 && vx >= -4) continue;
@@ -755,8 +801,15 @@ namespace Lumen
             if (t.Kind == "rail") return;
             double view = TileScroll.ViewportHeight > 0 ? TileScroll.ViewportHeight : 640;
             double top = TileScroll.VerticalOffset;
-            if (t.Y < top) TileScroll.ChangeView(null, Math.Max(0, t.Y - 8), null, true);
-            else if (t.Y + t.H > top + view) TileScroll.ChangeView(null, t.Y + t.H - view + 8, null, true);
+            double? nextY = null;
+            if (t.Y < top) nextY = Math.Max(0, t.Y - 8);
+            else if (t.Y + t.H > top + view) nextY = t.Y + t.H - view + 8;
+            double wide = TileScroll.ViewportWidth > 0 ? TileScroll.ViewportWidth : 900;
+            double left = TileScroll.HorizontalOffset;
+            double? nextX = null;
+            if (t.X < left) nextX = Math.Max(0, t.X - 8);
+            else if (t.X + t.W > left + wide) nextX = t.X + t.W - wide + 8;
+            if (nextX != null || nextY != null) TileScroll.ChangeView(nextX, nextY, null, true);
         }
 
         void ChangeTab(int delta)
@@ -796,6 +849,7 @@ namespace Lumen
             if (tile.Action != null && tile.Action.StartsWith("group:"))
             {
                 gameGroup = tile.Action.Length > 6 ? tile.Action.Substring(6) : "";
+                focus = 0;
                 RebuildTiles();
                 return;
             }
@@ -901,10 +955,13 @@ namespace Lumen
                 ShowDetail("about Neo360", "Neo360 is a game frontend for Xbox Dev Mode.\nIt launches games in an installed emulator such as RetroArch.\nNo games, BIOS files, or box art are bundled.\nYou supply your own legally dumped files.", null);
                 return;
             }
-            if (tile.Action == "recent" || tile.Action == "pins")
+            if (tile.Action == "mygames" || tile.Action == "recent" || tile.Action == "pins")
             {
                 tab = 1;
-                RebuildTiles();
+                if (tile.Action == "recent") myCategoryId = "recent";
+                else if (tile.Action == "pins") myCategoryId = "pinned";
+                else myCategoryId = "all";
+                OpenMyGames();
             }
         }
 
@@ -926,13 +983,19 @@ namespace Lumen
             DetailRoot.Visibility = Visibility.Visible;
             HomeRoot.Visibility = Visibility.Collapsed;
             BrowseRoot.Visibility = Visibility.Collapsed;
+            MyGamesRoot.Visibility = Visibility.Collapsed;
             detailOpen = true;
         }
 
         void HideDetail()
         {
             DetailRoot.Visibility = Visibility.Collapsed;
-            HomeRoot.Visibility = Visibility.Visible;
+            if (myGamesOpen)
+            {
+                MyGamesRoot.Visibility = Visibility.Visible;
+                HomeRoot.Visibility = Visibility.Collapsed;
+            }
+            else HomeRoot.Visibility = Visibility.Visible;
             detailOpen = false;
             detailGame = null;
         }
@@ -1254,8 +1317,22 @@ namespace Lumen
                 picker.FileTypeFilter.Add(".png");
                 picker.FileTypeFilter.Add(".jpg");
                 picker.FileTypeFilter.Add(".jpeg");
-                var file = await picker.PickSingleFileAsync();
-                if (file == null) { StatusLine.Text = "no background image selected"; return; }
+                Windows.Storage.StorageFile file = null;
+                try { file = await picker.PickSingleFileAsync(); }
+                catch { file = null; }
+                if (file == null)
+                {
+                    var local = await Windows.Storage.ApplicationData.Current.LocalFolder.TryGetItemAsync("background.png") as Windows.Storage.StorageFile;
+                    if (local == null)
+                    {
+                        StatusLine.Text = "Put background.png in LocalState, then choose custom image again.";
+                        return;
+                    }
+                    Theme.Set("background", "custom");
+                    StatusLine.Text = "custom background saved";
+                    RebuildTiles();
+                    return;
+                }
                 await file.CopyAsync(Windows.Storage.ApplicationData.Current.LocalFolder, "background.png", Windows.Storage.NameCollisionOption.ReplaceExisting);
                 Theme.Set("background", "custom");
                 StatusLine.Text = "custom background saved";
@@ -1284,6 +1361,8 @@ namespace Lumen
 
         void TickCore()
         {
+            SmokeTick();
+            AnimateMyGames();
             PollPad();
             if (BootRoot.Visibility == Visibility.Visible)
             {
@@ -1343,6 +1422,7 @@ namespace Lumen
             edge.A |= keyA; edge.B |= keyB; edge.X |= keyX; edge.Y |= keyY; edge.Start |= keyStart;
             edge.Left |= keyLeft; edge.Right |= keyRight; edge.Up |= keyUp; edge.Down |= keyDown;
             edge.LB |= keyLB; edge.RB |= keyRB;
+            MergeSmoke(ref edge);
             keyA = keyB = keyX = keyY = keyStart = keyLeft = keyRight = keyUp = keyDown = keyLB = keyRB = false;
 
             bool a = Press(edge.A, ref prev.A);
@@ -1383,6 +1463,11 @@ namespace Lumen
             {
                 if (a && detailGame != null) _ = LaunchGameAsync(detailGame);
                 if (y) _ = PinOrMenuAsync();
+                return;
+            }
+            if (myGamesOpen)
+            {
+                HandleMyGamesInput(a, x, y, lb, rb, left, right, up, down);
                 return;
             }
             if (tab == 1 && (lb || rb)) CycleGroup(lb ? -1 : 1);
@@ -1448,17 +1533,15 @@ namespace Lumen
                 }
                 return;
             }
+            if (myGamesOpen)
+            {
+                CloseMyGames();
+                return;
+            }
             if (BootRoot.Visibility == Visibility.Visible) return;
             if (tab == 3 && !string.IsNullOrEmpty(settingsSection))
             {
                 settingsSection = "";
-                focus = 0;
-                RebuildTiles();
-                return;
-            }
-            if (tab == 1 && !string.IsNullOrEmpty(gameGroup))
-            {
-                gameGroup = "";
                 focus = 0;
                 RebuildTiles();
                 return;
@@ -1528,7 +1611,8 @@ namespace Lumen
                 case VirtualKey.Down: keyDown = true; break;
                 case VirtualKey.Enter:
                 case VirtualKey.GamepadA: keyA = true; break;
-                case VirtualKey.GamepadX: keyX = true; break;
+                case VirtualKey.GamepadX:
+                case VirtualKey.X: keyX = true; break;
                 case VirtualKey.GamepadY: keyY = true; break;
                 case VirtualKey.GamepadMenu: keyStart = true; break;
                 case VirtualKey.Q: keyLB = true; break;

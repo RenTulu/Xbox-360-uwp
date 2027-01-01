@@ -1,0 +1,323 @@
+param(
+  [Parameter(Mandatory = $true)][string]$PackageDir,
+  [Parameter(Mandatory = $true)][string]$OutDir
+)
+
+$ErrorActionPreference = "Stop"
+New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
+$shotDir = Join-Path $OutDir "screenshots"
+New-Item -ItemType Directory -Force -Path $shotDir | Out-Null
+
+function Fail([string]$message) {
+  $crash = Join-Path $OutDir "crash.log"
+  if ($script:localState -and (Test-Path (Join-Path $script:localState "crash.log"))) {
+    Copy-Item (Join-Path $script:localState "crash.log") $crash -Force
+  }
+  if ($script:localState -and (Test-Path (Join-Path $script:localState "smoke-shots"))) {
+    Copy-Item (Join-Path $script:localState "smoke-shots\*") $shotDir -Force -ErrorAction SilentlyContinue
+  }
+  throw $message
+}
+
+function Read-State {
+  $path = Join-Path $script:localState "neo360-smoke.state"
+  if (-not (Test-Path $path)) { return $null }
+  $map = @{}
+  Get-Content $path | ForEach-Object {
+    $i = $_.IndexOf("=")
+    if ($i -gt 0) { $map[$_.Substring(0, $i)] = $_.Substring($i + 1) }
+  }
+  return $map
+}
+
+function Assert-Alive {
+  $proc = Get-Process -Name "Neo360" -ErrorAction SilentlyContinue
+  if (-not $proc) { Fail "Neo360 closed during the smoke test." }
+  $state = Read-State
+  if ($state -and $state["detailTitle"] -eq "Neo360 error") { Fail "Neo360 showed an error dialog." }
+  if ($script:localState -and (Test-Path (Join-Path $script:localState "crash.log"))) {
+    Fail "crash.log was written during the smoke test."
+  }
+}
+
+$seq = 0
+function Send-Smoke([string]$command, [string]$arg = "") {
+  $script:seq++
+  $line = if ($arg) { "$($script:seq)|$command|$arg" } else { "$($script:seq)|$command" }
+  Set-Content -Path (Join-Path $script:localState "neo360-smoke.cmd") -Value $line -Encoding ascii
+  $deadline = (Get-Date).AddSeconds(20)
+  do {
+    Start-Sleep -Milliseconds 200
+    Assert-Alive
+    $state = Read-State
+    if ($state -and $state["seq"] -eq "$($script:seq)") {
+      if ($state["last"] -like "error *") { Fail $state["last"] }
+      return $state
+    }
+  } while ((Get-Date) -lt $deadline)
+  Fail "Timed out waiting for $command"
+}
+
+function Wait-Ready {
+  $deadline = (Get-Date).AddSeconds(40)
+  do {
+    Start-Sleep -Milliseconds 300
+    Assert-Alive
+    $state = Read-State
+    Send-Smoke "PING" | Out-Null
+    $state = Read-State
+    if ($state -and $state["boot"] -eq "0" -and $state["scan"] -eq "0") { return $state }
+  } while ((Get-Date) -lt $deadline)
+  Fail "Neo360 did not finish boot and the startup scan."
+}
+
+function Shot([string]$name) {
+  Send-Smoke "SHOT" $name | Out-Null
+  $src = Join-Path $script:localState "smoke-shots\$name.png"
+  if (-not (Test-Path $src)) { Fail "Screenshot $name was not written." }
+  Copy-Item $src (Join-Path $shotDir "$name.png") -Force
+}
+
+# Trust and install
+$cer = Join-Path (Split-Path $PackageDir -Parent) "Neo360.cer"
+if (-not (Test-Path $cer)) { $cer = Get-ChildItem -Path (Split-Path $PackageDir -Parent) -Filter Neo360.cer -Recurse | Select-Object -First 1 -ExpandProperty FullName }
+Import-Certificate -FilePath $cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+Import-Certificate -FilePath $cer -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+
+$msix = Get-ChildItem -Path $PackageDir -Recurse -Filter *.msix | Select-Object -First 1
+if (-not $msix) { throw "No msix in $PackageDir" }
+$deps = Get-ChildItem -Path $PackageDir -Recurse -Filter *.appx | Where-Object { $_.FullName -match "Dependencies\\x64" }
+foreach ($dep in $deps) {
+  try { Add-AppxPackage -Path $dep.FullName } catch { Write-Host "Dependency already present or skipped: $($dep.Name) $($_.Exception.Message)" }
+}
+Add-AppxPackage -Path $msix.FullName
+
+$pkg = Get-AppxPackage -Name "Neo360.Frontend"
+if (-not $pkg) { throw "Neo360.Frontend did not install." }
+$script:localState = Join-Path $env:LOCALAPPDATA "Packages\$($pkg.PackageFamilyName)\LocalState"
+New-Item -ItemType Directory -Force -Path $script:localState | Out-Null
+
+$roms = Join-Path $script:localState "smoke-roms"
+New-Item -ItemType Directory -Force -Path (Join-Path $roms "nes") | Out-Null
+New-Item -ItemType Directory -Force -Path (Join-Path $roms "ps2") | Out-Null
+New-Item -ItemType Directory -Force -Path (Join-Path $roms "switch") | Out-Null
+New-Item -ItemType Directory -Force -Path (Join-Path $roms "snes") | Out-Null
+Set-Content (Join-Path $roms "nes\Alpha.nes") "fake"
+Set-Content (Join-Path $roms "ps2\Game One.iso") "fake"
+Set-Content (Join-Path $roms "switch\Title.nsp") "fake"
+Set-Content (Join-Path $roms "snes\Quest.sfc") "fake"
+Set-Content (Join-Path $script:localState "neo360-smoke.on") "1"
+Remove-Item (Join-Path $script:localState "crash.log") -ErrorAction SilentlyContinue
+Remove-Item (Join-Path $script:localState "neo360-smoke.state") -ErrorAction SilentlyContinue
+
+$appId = (Get-AppxPackageManifest $pkg).Package.Applications.Application.Id
+Start-Process "shell:AppsFolder\$($pkg.PackageFamilyName)!$appId"
+
+$deadline = (Get-Date).AddSeconds(40)
+do {
+  Start-Sleep -Milliseconds 400
+  if (Get-Process -Name "Neo360" -ErrorAction SilentlyContinue) { break }
+} while ((Get-Date) -lt $deadline)
+if (-not (Get-Process -Name "Neo360" -ErrorAction SilentlyContinue)) { Fail "Neo360 did not start." }
+
+# Boot skip
+$bootDeadline = (Get-Date).AddSeconds(25)
+do {
+  Start-Sleep -Milliseconds 300
+  $state = Read-State
+} while (-not $state -and (Get-Date) -lt $bootDeadline)
+if (-not $state) { Fail "Smoke state file was not written." }
+Shot "01-boot"
+Send-Smoke "A" | Out-Null
+$state = Wait-Ready
+Shot "02-home"
+
+# Tabs. Games opens My Games, where RB changes category, so leave with B.
+Send-Smoke "RB" | Out-Null
+Start-Sleep -Milliseconds 500
+Send-Smoke "PING" | Out-Null
+$state = Read-State
+if ($state["mygames"] -ne "1") { Fail "Games tab did not open My Games." }
+Shot "03-my-games"
+Send-Smoke "B" | Out-Null
+Start-Sleep -Milliseconds 500
+Send-Smoke "PING" | Out-Null
+$state = Read-State
+if ($state["mygames"] -eq "1") { Fail "B did not leave My Games." }
+Send-Smoke "LB" | Out-Null
+Send-Smoke "LB" | Out-Null
+Start-Sleep -Milliseconds 400
+Send-Smoke "PING" | Out-Null
+Shot "04-apps"
+Send-Smoke "RB" | Out-Null
+Start-Sleep -Milliseconds 400
+Send-Smoke "PING" | Out-Null
+Shot "05-settings"
+
+# Settings pages and themes. Root focus starts on themes.
+Send-Smoke "A" | Out-Null
+Start-Sleep -Milliseconds 300
+Shot "06-settings-themes"
+Send-Smoke "DOWN" | Out-Null
+Send-Smoke "A" | Out-Null
+Shot "07-theme-cycled"
+Send-Smoke "B" | Out-Null
+Send-Smoke "RIGHT" | Out-Null
+Send-Smoke "A" | Out-Null
+Shot "08-settings-boot"
+Send-Smoke "B" | Out-Null
+Send-Smoke "DOWN" | Out-Null
+Send-Smoke "A" | Out-Null
+Shot "09-settings-library"
+Send-Smoke "B" | Out-Null
+Send-Smoke "DOWN" | Out-Null
+Send-Smoke "RIGHT" | Out-Null
+Send-Smoke "A" | Out-Null
+Shot "10-settings-emulators"
+Send-Smoke "B" | Out-Null
+Send-Smoke "DOWN" | Out-Null
+Send-Smoke "DOWN" | Out-Null
+Send-Smoke "A" | Out-Null
+Shot "11-settings-controls"
+Send-Smoke "B" | Out-Null
+Start-Sleep -Milliseconds 450
+Send-Smoke "B" | Out-Null
+Start-Sleep -Milliseconds 450
+Send-Smoke "PING" | Out-Null
+Assert-Alive
+Shot "12-home-after-settings"
+
+# Empty library: the featured home tile opens the folder browser.
+for ($i = 0; $i -lt 6; $i++) { Send-Smoke "LEFT" | Out-Null }
+Send-Smoke "A" | Out-Null
+Start-Sleep -Milliseconds 800
+Send-Smoke "PING" | Out-Null
+$state = Read-State
+if ($state["browse"] -ne "1") { Fail "Folder browser did not open." }
+$rootDeadline = (Get-Date).AddSeconds(20)
+do {
+  Start-Sleep -Milliseconds 300
+  Send-Smoke "PING" | Out-Null
+  $state = Read-State
+} while (-not $state["browseNames"] -and (Get-Date) -lt $rootDeadline)
+if (-not $state["browseNames"]) { Fail "Folder browser listed no drives." }
+Shot "13-browser-roots"
+
+function Move-BrowseTo([string]$name) {
+  for ($i = 0; $i -lt 40; $i++) {
+    Send-Smoke "PING" | Out-Null
+    $state = Read-State
+    $names = @()
+    if ($state["browseNames"]) { $names = $state["browseNames"].Split(";") }
+    $focus = 0
+    [int]::TryParse($state["browseFocus"], [ref]$focus) | Out-Null
+    if ($focus -ge 0 -and $focus -lt $names.Count -and $names[$focus] -eq $name) { return }
+    Send-Smoke "DOWN" | Out-Null
+    Start-Sleep -Milliseconds 250
+  }
+  Fail "Could not focus browser row $name"
+}
+
+Move-BrowseTo "LocalState"
+Send-Smoke "A" | Out-Null
+Start-Sleep -Milliseconds 800
+Send-Smoke "PING" | Out-Null
+Shot "14-browser-localstate"
+Move-BrowseTo "smoke-roms"
+Send-Smoke "X" | Out-Null
+Start-Sleep -Milliseconds 400
+Send-Smoke "PING" | Out-Null
+$state = Read-State
+if ($state["selected"] -ne "1") { Fail "Multi-select did not tick the fixture folder." }
+Shot "15-browser-selected"
+Send-Smoke "START" | Out-Null
+$scanDeadline = (Get-Date).AddSeconds(30)
+do {
+  Start-Sleep -Milliseconds 300
+  Assert-Alive
+  $state = Read-State
+} while ($state["scan"] -eq "1" -and (Get-Date) -lt $scanDeadline)
+Send-Smoke "PING" | Out-Null
+$state = Read-State
+if ([int]$state["games"] -lt 4) { Fail "Fixture scan found $($state['games']) games, expected at least 4." }
+if ($state["detail"] -eq "1") {
+  Send-Smoke "B" | Out-Null
+  Start-Sleep -Milliseconds 450
+  Send-Smoke "PING" | Out-Null
+  $state = Read-State
+}
+if ($state["detail"] -eq "1") { Fail "B did not close the scan summary." }
+Shot "16-after-scan"
+
+# My Games navigation: categories must move with down and with RB.
+Send-Smoke "RB" | Out-Null
+Start-Sleep -Milliseconds 500
+Send-Smoke "PING" | Out-Null
+$state = Read-State
+if ($state["mygames"] -ne "1") { Fail "My Games did not open after the scan." }
+$before = $state["categoryIndex"]
+Send-Smoke "DOWN" | Out-Null
+Start-Sleep -Milliseconds 400
+Send-Smoke "PING" | Out-Null
+$state = Read-State
+if ($state["categoryIndex"] -eq $before) { Fail "D-pad down did not change the My Games category." }
+Shot "17-category-down"
+$before = $state["categoryIndex"]
+Send-Smoke "RB" | Out-Null
+Start-Sleep -Milliseconds 400
+Send-Smoke "PING" | Out-Null
+$state = Read-State
+if ($state["categoryIndex"] -eq $before) { Fail "RB did not change the My Games category." }
+Shot "18-category-rb"
+Send-Smoke "LB" | Out-Null
+Send-Smoke "UP" | Out-Null
+# Walk to a category that has games, then move the cover.
+for ($i = 0; $i -lt 8; $i++) {
+  Send-Smoke "PING" | Out-Null
+  $state = Read-State
+  if ($state["cover"]) { break }
+  Send-Smoke "DOWN" | Out-Null
+  Start-Sleep -Milliseconds 300
+}
+$coverBefore = (Read-State)["coverIndex"]
+Send-Smoke "RIGHT" | Out-Null
+Start-Sleep -Milliseconds 400
+Shot "19-cover-right"
+Send-Smoke "Y" | Out-Null
+Shot "20-pinned"
+Send-Smoke "B" | Out-Null
+Start-Sleep -Milliseconds 500
+Send-Smoke "PING" | Out-Null
+Assert-Alive
+$state = Read-State
+if ($state["mygames"] -eq "1") { Fail "B did not leave My Games." }
+if ($state["tab"] -ne "0") { Fail "B from My Games did not return home." }
+
+# B from every remaining screen must not close the app.
+Send-Smoke "RB" | Out-Null
+Send-Smoke "B" | Out-Null
+Assert-Alive
+Send-Smoke "RB" | Out-Null
+Send-Smoke "RB" | Out-Null
+Send-Smoke "B" | Out-Null
+Assert-Alive
+Send-Smoke "B" | Out-Null
+Assert-Alive
+Shot "21-home-b-does-nothing"
+
+# Keyboard path as well as the in-app controller hook: Escape must not close the app.
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public static class NeoKeys {
+  [DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
+}
+"@
+[NeoKeys]::keybd_event(0x1B, 0, 0, [UIntPtr]::Zero)
+[NeoKeys]::keybd_event(0x1B, 0, 2, [UIntPtr]::Zero)
+Start-Sleep -Milliseconds 400
+Assert-Alive
+Shot "22-after-escape"
+
+Get-Process -Name "Neo360" -ErrorAction SilentlyContinue | Stop-Process -Force
+Write-Host "Smoke test passed. Screenshots in $shotDir"

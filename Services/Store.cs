@@ -27,31 +27,24 @@ namespace Lumen.Services
         public static List<string> GetList(string key)
         {
             var s = GetString(key);
-            return string.IsNullOrEmpty(s) ? new List<string>() : s.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries).ToList();
+            return Catalog.SplitList(s);
         }
 
         public static void SetList(string key, IEnumerable<string> items)
         {
-            SetString(key, string.Join("\n", items.Where(x => !string.IsNullOrWhiteSpace(x))));
+            SetString(key, Catalog.JoinList(items));
         }
 
         public static void TouchRecent(string id)
         {
-            var list = GetList("recent");
-            list.Remove(id);
-            list.Insert(0, id);
-            if (list.Count > 24) list = list.Take(24).ToList();
-            SetList("recent", list);
+            SetList("recent", Catalog.TouchRecent(GetList("recent"), id));
         }
 
         public static bool IsPinned(string id) => GetList("pins").Contains(id);
 
         public static void TogglePin(string id)
         {
-            var list = GetList("pins");
-            if (list.Contains(id)) list.Remove(id);
-            else list.Insert(0, id);
-            SetList("pins", list);
+            SetList("pins", Catalog.TogglePin(GetList("pins"), id));
         }
     }
 }

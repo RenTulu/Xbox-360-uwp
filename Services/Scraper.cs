@@ -32,14 +32,7 @@ namespace Lumen.Services
             return c;
         }
 
-        public static string CleanName(string title)
-        {
-            if (string.IsNullOrEmpty(title)) return "";
-            var s = Regex.Replace(title, @"\[[^\]]*\]", " ");
-            s = Regex.Replace(s, @"\([^)]*\)", " ");
-            s = Regex.Replace(s, @"\s+", " ").Trim();
-            return s;
-        }
+        public static string CleanName(string title) => Catalog.CleanName(title);
 
         public static async Task ScrapeManyAsync(IList<Game> games, bool missingOnly, IProgress<ScrapeProgress> progress, CancellationToken cancel)
         {
@@ -214,32 +207,9 @@ namespace Lumen.Services
             return names;
         }
 
-        static string BestMatch(string title, List<string> names)
-        {
-            if (names == null || names.Count == 0) return null;
-            var key = CleanName(title);
-            string best = null;
-            int bestScore = 0;
-            foreach (var n in names)
-            {
-                int score = Score(key, CleanName(n));
-                if (score > bestScore) { bestScore = score; best = n; }
-            }
-            return bestScore >= 60 ? best : null;
-        }
+        static string BestMatch(string title, List<string> names) => Catalog.BestMatch(title, names);
 
-        static int Score(string a, string b)
-        {
-            a = (a ?? "").ToLowerInvariant();
-            b = (b ?? "").ToLowerInvariant();
-            if (a.Length == 0 || b.Length == 0) return 0;
-            if (a == b) return 100;
-            if (b.Contains(a) || a.Contains(b)) return 80;
-            var at = a.Split(' ');
-            var bt = new HashSet<string>(b.Split(' '));
-            int hit = at.Count(t => t.Length > 1 && bt.Contains(t));
-            return (int)(100.0 * hit / Math.Max(at.Length, 1));
-        }
+        static int Score(string a, string b) => Catalog.Score(a, b);
 
         static async Task<byte[]> DownloadAsync(string url, CancellationToken cancel)
         {

@@ -1,6 +1,8 @@
 using System;
 using System.Threading.Tasks;
+using Windows.ApplicationModel;
 using Windows.ApplicationModel.Activation;
+using Windows.ApplicationModel.Core;
 using Windows.Storage;
 using Windows.UI.Core;
 using Windows.UI.ViewManagement;
@@ -18,6 +20,27 @@ namespace Lumen
             RequiresPointerMode = ApplicationRequiresPointerMode.WhenRequested;
             UnhandledException += OnUnhandled;
             TaskScheduler.UnobservedTaskException += OnUnobserved;
+            Suspending += OnSuspending;
+            CoreApplication.Resuming += OnResuming;
+        }
+
+        void OnSuspending(object sender, SuspendingEventArgs e)
+        {
+            var deferral = e.SuspendingOperation.GetDeferral();
+            deferral.Complete();
+        }
+
+        void OnResuming(object sender, object e)
+        {
+            try
+            {
+                if (Window.Current?.Content is Frame frame && frame.Content is MainPage page)
+                    page.OnResumed();
+            }
+            catch (Exception ex)
+            {
+                Report(ex);
+            }
         }
 
         protected override void OnLaunched(LaunchActivatedEventArgs e) => ShowMain();

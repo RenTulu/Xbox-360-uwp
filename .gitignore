@@ -8,3 +8,6 @@ out/
 *.appx
 *.appxbundle
 .vs/
+tests/bin/
+tests/obj/
+smoke-out/

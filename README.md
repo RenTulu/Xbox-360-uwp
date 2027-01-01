@@ -8,7 +8,7 @@ This project is early. It does not include games, BIOS files, firmware, or box a
 
 - Boots with an original green-orb animation and an original synthesized boot sound. The name Neo360 glows out of the orb, then the Metro-style home screen fades in.
 - Settings can turn the boot sound off, change volume, pick a custom `.wav` or `.mp3` from a folder or USB drive, or reset to the built-in sound.
-- Tabs: home, games, apps, settings. Games shows original controller drawings with a text badge and a game count. Custom icons can be placed in LocalState\icons. Settings covers themes, boot, library, emulators, controls, and about. Controller only: D-pad or stick, A, B, Y, LB, RB. No cursor.
+- Tabs: home, games, apps, settings. Home has a my games tile. Games opens the same My Games view: a vertical category list and a box-art carousel. Categories are All Games, Recently Played, Pinned, each console that has games, and each emulator. Up, down, LB, and RB change the category. Left and right move the covers. Custom icons can be placed in LocalState\icons. Settings covers themes, boot, library, emulators, controls, and about. Controller only: D-pad or stick, A, B, Y, LB, RB. No cursor.
 - Scans chosen folders and USB drives for NES, SNES, N64, Game Boy, GBA, Genesis, PlayStation, PS2, PSP, GameCube, Wii, Switch, arcade, and similar files. System is detected from the extension and the folder name.
 - Launches a game from the frontend:
   - RetroArch UWP URI with the system core and ROM path, and `launchOnExit=neo360:` so closing RetroArch returns here.
@@ -53,7 +53,7 @@ The package identity is still `Neo360.Frontend`, so this build updates the exist
 
 ## Build
 
-GitHub Actions builds the x64 package on every push and pull request. The owner installs that artifact; a PC is not required to use the app.
+GitHub Actions builds the x64 package on every push and pull request. Unit tests and an installed-package smoke test must pass before the package artifact is published. The smoke test writes screenshots as the `Neo360-Screenshots` artifact. The owner installs the `Neo360-x64` artifact; a PC is not required to use the app.
 
 ## Legal
 
