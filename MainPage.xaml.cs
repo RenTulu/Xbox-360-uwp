@@ -1489,6 +1489,10 @@ namespace Lumen
             bool right = Repeat(edge.Right, ref holdRight);
             bool up = Repeat(edge.Up, ref holdUp);
             bool down = Repeat(edge.Down, ref holdDown);
+            bool leftTap = Press(edge.Left, ref prev.Left);
+            bool rightTap = Press(edge.Right, ref prev.Right);
+            bool upTap = Press(edge.Up, ref prev.Up);
+            bool downTap = Press(edge.Down, ref prev.Down);
 
             if (BootRoot.Visibility == Visibility.Visible)
             {
@@ -1522,7 +1526,7 @@ namespace Lumen
             }
             if (playerOpen)
             {
-                HandlePlayerInput(a, b, lb, rb, left, right, up, down, edge.Left, edge.Right);
+                HandlePlayerInput(a, b, lb, rb, leftTap, rightTap, upTap, downTap, edge.Left, edge.Right);
                 return;
             }
             if (myGamesOpen)
