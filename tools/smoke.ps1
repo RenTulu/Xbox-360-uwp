@@ -84,7 +84,7 @@ Import-Certificate -FilePath $cer -CertStoreLocation Cert:\LocalMachine\Root | O
 
 $msix = Get-ChildItem -Path $PackageDir -Recurse -Filter *.msix | Select-Object -First 1
 if (-not $msix) { throw "No msix in $PackageDir" }
-$deps = Get-ChildItem -Path $PackageDir -Recurse -Filter *.appx | Where-Object { $_.FullName -match "Dependencies" }
+$deps = Get-ChildItem -Path $PackageDir -Recurse -Filter *.appx | Where-Object { $_.FullName -match "Dependencies\\x64" }
 foreach ($dep in $deps) {
   try { Add-AppxPackage -Path $dep.FullName } catch { Write-Host "Dependency already present or skipped: $($dep.Name) $($_.Exception.Message)" }
 }
