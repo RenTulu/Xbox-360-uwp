@@ -155,6 +155,13 @@ namespace Lumen
             sb.Append("games=").Append(games.Count).Append('\n');
             sb.Append("focus=").Append(title).Append('\n');
             sb.Append("status=").Append(StatusLine.Text ?? "").Append('\n');
+            sb.Append("media=").Append(MediaIsOpen ? "1" : "0").Append('\n');
+            sb.Append("mediaCategory=").Append(MediaCategoryLabel).Append('\n');
+            sb.Append("mediaCount=").Append(MediaCount).Append('\n');
+            sb.Append("iptvCount=").Append(IptvCount).Append('\n');
+            sb.Append("player=").Append(PlayerIsOpen ? "1" : "0").Append('\n');
+            sb.Append("paused=").Append(PlayerIsPaused ? "1" : "0").Append('\n');
+            sb.Append("playerTitle=").Append(PlayerTitleText).Append('\n');
             File.WriteAllText(Path.Combine(ApplicationData.Current.LocalFolder.Path, "neo360-smoke.state"), sb.ToString());
         }
     }

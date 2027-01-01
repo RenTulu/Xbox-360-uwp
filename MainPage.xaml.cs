@@ -26,7 +26,7 @@ namespace Lumen
         readonly List<Border> tabFrames = new List<Border>();
         readonly List<KeyValuePair<string, string>> folders = new List<KeyValuePair<string, string>>();
         readonly DispatcherTimer timer = new DispatcherTimer();
-        readonly string[] tabs = { "home", "games", "apps", "settings" };
+        readonly string[] tabs = { "home", "games", "media", "apps", "settings" };
 
         int tab;
         int focus;
@@ -39,6 +39,7 @@ namespace Lumen
         bool scrapeOpen;
         bool scanOpen;
         bool browseOpen;
+        bool browseMedia;
         bool myGamesOpen;
         string myCategoryId = "all";
         bool modalOpen;
@@ -277,7 +278,12 @@ namespace Lumen
                 OpenMyGames();
                 return;
             }
-            else if (tab == 2) BuildApps();
+            else if (tab == 2)
+            {
+                OpenMyMedia();
+                return;
+            }
+            else if (tab == 3) BuildApps();
             else BuildSettings();
             ApplyTheme();
 
@@ -309,7 +315,7 @@ namespace Lumen
             var featured = recent.FirstOrDefault() ?? pinned.FirstOrDefault() ?? games.FirstOrDefault();
             AddGameTile(featured, 0, 0, 316, 316, featured == null ? "no games yet" : featured.Title);
             AddAction("my games", "mygames", 322, 0, 150, 150, true);
-            AddAction("My Pins", "pins", 322, 156, 150, 150, true);
+            AddAction("my media", "mymedia", 322, 156, 150, 150, true);
             int i = 0;
             foreach (var g in pinned.Take(4))
             {
@@ -479,6 +485,10 @@ namespace Lumen
             {
                 AddAction("add folders", "folder", 0, 96, 316, 100, true);
                 AddAction("rescan all", "rescan", 322, 96, 316, 100, true);
+                AddAction("add media folders", "media-folder", 0, 528, 316, 84, true);
+                AddAction("IPTV playlist", "iptv-playlist", 322, 528, 316, 84, true);
+                AddAction("IPTV guide URL", "iptv-epg", 0, 620, 316, 84, false);
+                AddAction("Neo360 includes no channels or playlists", "none", 322, 620, 316, 84, false);
                 AddAction("scrape box art", "scrape", 0, 208, 316, 100, true);
                 AddAction(Store.GetBool("artBesideGames", false) ? "art: next to games" : "art: local cache", "toggle-art", 322, 208, 316, 100, false);
                 AddAction(Store.GetBool("useScreenScraper", false) ? "screenscraper: on" : "screenscraper: off", "toggle-ss", 0, 320, 316, 100, false);
@@ -863,9 +873,17 @@ namespace Lumen
             if (tile.Action == "launch" && tile.Game != null) { await LaunchGameAsync(tile.Game); return; }
             if (tile.Action == "folder")
             {
+                browseMedia = false;
                 await OpenBrowserAsync();
                 return;
             }
+            if (tile.Action == "media-folder")
+            {
+                await AddMediaFoldersAsync();
+                return;
+            }
+            if (tile.Action == "iptv-playlist") { await EditIptvAsync(false); return; }
+            if (tile.Action == "iptv-epg") { await EditIptvAsync(true); return; }
             if (tile.Action == "picker")
             {
                 modalOpen = true;
@@ -885,6 +903,7 @@ namespace Lumen
             }
             if (tile.Action == "usb")
             {
+                browseMedia = false;
                 await OpenBrowserAsync();
                 return;
             }
@@ -955,6 +974,12 @@ namespace Lumen
                 ShowDetail("about Neo360", "Neo360 is a game frontend for Xbox Dev Mode.\nIt launches games in an installed emulator such as RetroArch.\nNo games, BIOS files, or box art are bundled.\nYou supply your own legally dumped files.", null);
                 return;
             }
+            if (tile.Action == "mymedia")
+            {
+                tab = 2;
+                OpenMyMedia();
+                return;
+            }
             if (tile.Action == "mygames" || tile.Action == "recent" || tile.Action == "pins")
             {
                 tab = 1;
@@ -984,13 +1009,25 @@ namespace Lumen
             HomeRoot.Visibility = Visibility.Collapsed;
             BrowseRoot.Visibility = Visibility.Collapsed;
             MyGamesRoot.Visibility = Visibility.Collapsed;
+            MediaRoot.Visibility = Visibility.Collapsed;
+            PlayerRoot.Visibility = Visibility.Collapsed;
             detailOpen = true;
         }
 
         void HideDetail()
         {
             DetailRoot.Visibility = Visibility.Collapsed;
-            if (myGamesOpen)
+            if (playerOpen)
+            {
+                PlayerRoot.Visibility = Visibility.Visible;
+                HomeRoot.Visibility = Visibility.Collapsed;
+            }
+            else if (mediaOpen)
+            {
+                MediaRoot.Visibility = Visibility.Visible;
+                HomeRoot.Visibility = Visibility.Collapsed;
+            }
+            else if (myGamesOpen)
             {
                 MyGamesRoot.Visibility = Visibility.Visible;
                 HomeRoot.Visibility = Visibility.Collapsed;
@@ -1277,7 +1314,17 @@ namespace Lumen
                     ShowDetail("folder browser", "Tick at least one folder with X or Y, then press Start.", null);
                     return;
                 }
-                var err = await Library.SaveSelectedFoldersAsync(browseSelected.Values);
+                string err;
+                if (browseMedia)
+                {
+                    err = await MediaLibrary.SaveMediaFoldersAsync(browseSelected.Values);
+                    CloseBrowser();
+                    await RefreshMediaAsync();
+                    OpenMyMedia();
+                    if (err != null) ShowDetail("media folders", err, null);
+                    return;
+                }
+                err = await Library.SaveSelectedFoldersAsync(browseSelected.Values);
                 CloseBrowser();
                 if (err != null) ShowDetail("add folders", err, null);
                 await RefreshAsync();
@@ -1293,7 +1340,12 @@ namespace Lumen
         {
             browseOpen = false;
             BrowseRoot.Visibility = Visibility.Collapsed;
-            HomeRoot.Visibility = Visibility.Visible;
+            if (browseMedia)
+            {
+                browseMedia = false;
+                OpenMyMedia();
+            }
+            else HomeRoot.Visibility = Visibility.Visible;
         }
 
         string ScanSummary()
@@ -1363,6 +1415,7 @@ namespace Lumen
         {
             SmokeTick();
             AnimateMyGames();
+            PlayerTick();
             PollPad();
             if (BootRoot.Visibility == Visibility.Visible)
             {
@@ -1465,9 +1518,19 @@ namespace Lumen
                 if (y) _ = PinOrMenuAsync();
                 return;
             }
+            if (playerOpen)
+            {
+                HandlePlayerInput(a, b, lb, rb, left, right, up, down, edge.Left, edge.Right);
+                return;
+            }
             if (myGamesOpen)
             {
                 HandleMyGamesInput(a, x, y, lb, rb, left, right, up, down);
+                return;
+            }
+            if (mediaOpen)
+            {
+                HandleMediaInput(a, x, y, lb, rb, left, right, up, down);
                 return;
             }
             if (tab == 1 && (lb || rb)) CycleGroup(lb ? -1 : 1);
@@ -1533,13 +1596,23 @@ namespace Lumen
                 }
                 return;
             }
+            if (playerOpen)
+            {
+                HandlePlayerInput(false, true, false, false, false, false, false, false, false, false);
+                return;
+            }
             if (myGamesOpen)
             {
                 CloseMyGames();
                 return;
             }
+            if (mediaOpen)
+            {
+                CloseMyMedia();
+                return;
+            }
             if (BootRoot.Visibility == Visibility.Visible) return;
-            if (tab == 3 && !string.IsNullOrEmpty(settingsSection))
+            if (tab == 4 && !string.IsNullOrEmpty(settingsSection))
             {
                 settingsSection = "";
                 focus = 0;

@@ -106,6 +106,13 @@ Set-Content (Join-Path $roms "nes\Alpha.nes") "fake"
 Set-Content (Join-Path $roms "ps2\Game One.iso") "fake"
 Set-Content (Join-Path $roms "switch\Title.nsp") "fake"
 Set-Content (Join-Path $roms "snes\Quest.sfc") "fake"
+$media = Join-Path $script:localState "smoke-media"
+New-Item -ItemType Directory -Force -Path $media | Out-Null
+Copy-Item (Join-Path $PSScriptRoot "fixtures\clip.mp4") (Join-Path $media "clip.mp4") -Force
+Copy-Item (Join-Path $PSScriptRoot "fixtures\clip.srt") (Join-Path $media "clip.srt") -Force
+Copy-Item (Join-Path $PSScriptRoot "fixtures\tone.mp3") (Join-Path $media "tone.mp3") -Force
+$playlist = "#EXTM3U`n#EXTINF:-1 tvg-id=`"fix1`" group-title=`"Test`",Fixture Channel`n$media\clip.mp4`n"
+Set-Content -Path (Join-Path $script:localState "playlist.m3u") -Value $playlist -Encoding ascii
 Set-Content (Join-Path $script:localState "neo360-smoke.on") "1"
 Remove-Item (Join-Path $script:localState "crash.log") -ErrorAction SilentlyContinue
 Remove-Item (Join-Path $script:localState "neo360-smoke.state") -ErrorAction SilentlyContinue
@@ -292,6 +299,79 @@ Assert-Alive
 $state = Read-State
 if ($state["mygames"] -eq "1") { Fail "B did not leave My Games." }
 if ($state["tab"] -ne "0") { Fail "B from My Games did not return home." }
+
+# Media tab, local playback, and the user's own playlist.
+Send-Smoke "LB" | Out-Null
+Send-Smoke "LB" | Out-Null
+Send-Smoke "LB" | Out-Null
+Start-Sleep -Milliseconds 600
+Send-Smoke "PING" | Out-Null
+$state = Read-State
+if ($state["media"] -ne "1") { Fail "Media tab did not open My Media." }
+Shot "23-my-media"
+Send-Smoke "X" | Out-Null
+Start-Sleep -Milliseconds 800
+Send-Smoke "PING" | Out-Null
+$state = Read-State
+if ($state["browse"] -ne "1") { Fail "Media folder browser did not open." }
+Move-BrowseTo "LocalState"
+Send-Smoke "A" | Out-Null
+Start-Sleep -Milliseconds 800
+Send-Smoke "PING" | Out-Null
+Move-BrowseTo "smoke-media"
+Send-Smoke "X" | Out-Null
+Start-Sleep -Milliseconds 400
+Send-Smoke "PING" | Out-Null
+Send-Smoke "START" | Out-Null
+$mediaDeadline = (Get-Date).AddSeconds(20)
+do {
+  Start-Sleep -Milliseconds 400
+  Send-Smoke "PING" | Out-Null
+  $state = Read-State
+} while ([int]$state["mediaCount"] -lt 2 -and (Get-Date) -lt $mediaDeadline)
+if ([int]$state["mediaCount"] -lt 2) { Fail "Media scan found $($state['mediaCount']) items." }
+Shot "24-media-scanned"
+Send-Smoke "A" | Out-Null
+Start-Sleep -Milliseconds 1500
+Send-Smoke "PING" | Out-Null
+$state = Read-State
+if ($state["player"] -ne "1") { Fail "Media player did not open." }
+Shot "25-player"
+Send-Smoke "A" | Out-Null
+Start-Sleep -Milliseconds 400
+Send-Smoke "PING" | Out-Null
+$state = Read-State
+if ($state["paused"] -ne "1") { Fail "A did not pause playback." }
+Send-Smoke "B" | Out-Null
+Start-Sleep -Milliseconds 450
+Send-Smoke "PING" | Out-Null
+$state = Read-State
+if ($state["player"] -ne "1") { Fail "First B closed the player instead of the overlay." }
+Send-Smoke "B" | Out-Null
+Start-Sleep -Milliseconds 450
+Send-Smoke "PING" | Out-Null
+$state = Read-State
+if ($state["player"] -eq "1") { Fail "Second B did not leave the player." }
+Assert-Alive
+for ($i = 0; $i -lt 4; $i++) { Send-Smoke "DOWN" | Out-Null; Start-Sleep -Milliseconds 250 }
+Send-Smoke "PING" | Out-Null
+$state = Read-State
+if ([int]$state["iptvCount"] -lt 1) { Fail "Local playlist did not load." }
+Shot "26-iptv"
+Send-Smoke "A" | Out-Null
+Start-Sleep -Milliseconds 1500
+Send-Smoke "PING" | Out-Null
+$state = Read-State
+if ($state["player"] -ne "1") { Fail "IPTV channel did not start." }
+Shot "27-iptv-player"
+Send-Smoke "B" | Out-Null
+Start-Sleep -Milliseconds 450
+Send-Smoke "B" | Out-Null
+Start-Sleep -Milliseconds 450
+Send-Smoke "B" | Out-Null
+Start-Sleep -Milliseconds 450
+Send-Smoke "PING" | Out-Null
+Assert-Alive
 
 # B from every remaining screen must not close the app.
 Send-Smoke "RB" | Out-Null
