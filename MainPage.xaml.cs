@@ -1497,7 +1497,8 @@ namespace Lumen
             }
             if (b)
             {
-                HandleBackRequest();
+                if (playerOpen) HandlePlayerInput(false, true, false, false, false, false, false, false, false, false);
+                else HandleBackRequest();
                 return;
             }
             if (modalOpen) return;
