@@ -18,6 +18,7 @@ namespace Lumen
         int smokeSeq;
         bool smokeA, smokeB, smokeX, smokeY, smokeStart, smokeLB, smokeRB, smokeLeft, smokeRight, smokeUp, smokeDown;
         bool smokeBusy;
+        int smokeStateTick;
 
         void StartSmokeIfRequested()
         {
@@ -46,6 +47,11 @@ namespace Lumen
         void SmokeTick()
         {
             if (!smokeOn || smokeBusy) return;
+            smokeStateTick++;
+            if (smokeStateTick % 30 == 0)
+            {
+                try { WriteSmokeState(smokeSeq, "tick"); } catch { }
+            }
             try
             {
                 var cmdPath = Path.Combine(ApplicationData.Current.LocalFolder.Path, "neo360-smoke.cmd");
@@ -90,6 +96,7 @@ namespace Lumen
                 case "RIGHT": smokeRight = true; break;
                 case "UP": smokeUp = true; break;
                 case "DOWN": smokeDown = true; break;
+                case "PING": break;
             }
         }
 

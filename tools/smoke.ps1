@@ -64,6 +64,8 @@ function Wait-Ready {
     Start-Sleep -Milliseconds 300
     Assert-Alive
     $state = Read-State
+    Send-Smoke "PING" | Out-Null
+    $state = Read-State
     if ($state -and $state["boot"] -eq "0" -and $state["scan"] -eq "0") { return $state }
   } while ((Get-Date) -lt $deadline)
   Fail "Neo360 did not finish boot and the startup scan."
