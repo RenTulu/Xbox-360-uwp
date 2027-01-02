@@ -172,8 +172,8 @@ namespace Lumen
 
         void HandleMediaInput(bool a, bool x, bool y, bool lb, bool rb, bool left, bool right, bool up, bool down)
         {
-            if (up || lb) MoveMediaCategory(-1);
-            if (down || rb) MoveMediaCategory(1);
+            if (up) MoveMediaCategory(-1);
+            if (down) MoveMediaCategory(1);
             if (left) MoveMediaCover(-1);
             if (right) MoveMediaCover(1);
             if (a)

@@ -182,7 +182,6 @@ Send-Smoke "A" | Out-Null
 Start-Sleep -Milliseconds 300
 Shot "06-settings-themes"
 Send-Smoke "DOWN" | Out-Null
-Send-Smoke "A" | Out-Null
 Shot "07-theme-cycled"
 Send-Smoke "B" | Out-Null
 Send-Smoke "RIGHT" | Out-Null
@@ -275,7 +274,7 @@ $state = Read-State
 if ($state["detail"] -eq "1") { Fail "B did not close the scan summary." }
 Shot "16-after-scan"
 
-# My Games navigation: categories must move with down and with RB.
+# My Games navigation: categories move with down. LB and RB change tabs.
 Send-Smoke "RB" | Out-Null
 Start-Sleep -Milliseconds 500
 Send-Smoke "PING" | Out-Null
@@ -288,14 +287,17 @@ Send-Smoke "PING" | Out-Null
 $state = Read-State
 if ($state["categoryIndex"] -eq $before) { Fail "D-pad down did not change the My Games category." }
 Shot "17-category-down"
-$before = $state["categoryIndex"]
 Send-Smoke "RB" | Out-Null
 Start-Sleep -Milliseconds 400
 Send-Smoke "PING" | Out-Null
 $state = Read-State
-if ($state["categoryIndex"] -eq $before) { Fail "RB did not change the My Games category." }
+if ($state["tabName"] -ne "music") { Fail "RB from inside Games did not open the music tab." }
 Shot "18-category-rb"
 Send-Smoke "LB" | Out-Null
+Start-Sleep -Milliseconds 400
+Send-Smoke "PING" | Out-Null
+$state = Read-State
+if ($state["mygames"] -ne "1") { Fail "LB did not return to the games tab." }
 Send-Smoke "UP" | Out-Null
 # Walk to a category that has games, then move the cover.
 for ($i = 0; $i -lt 8; $i++) {
@@ -318,6 +320,34 @@ Assert-Alive
 $state = Read-State
 if ($state["mygames"] -eq "1") { Fail "B did not leave My Games." }
 if ($state["tab"] -ne "0") { Fail "B from My Games did not return home." }
+
+# From inside every tab, LB/RB must visit the other tabs, and Up must reach the header.
+Send-Smoke "RB" | Out-Null
+Start-Sleep -Milliseconds 400
+$order = @("games", "music", "video", "settings", "home")
+foreach ($name in $order) {
+  Send-Smoke "PING" | Out-Null
+  $state = Read-State
+  if ($state["tabName"] -ne $name) { Fail "LB/RB tour expected $name but was $($state['tabName'])." }
+  Send-Smoke "DOWN" | Out-Null
+  Start-Sleep -Milliseconds 250
+  for ($u = 0; $u -lt 8; $u++) {
+    Send-Smoke "UP" | Out-Null
+    Start-Sleep -Milliseconds 200
+    Send-Smoke "PING" | Out-Null
+    $state = Read-State
+    if ($state["header"] -eq "1") { break }
+  }
+  if ((Read-State)["header"] -ne "1") { Fail "Up did not reach the tab header from $name." }
+  Send-Smoke "RIGHT" | Out-Null
+  Start-Sleep -Milliseconds 350
+}
+Send-Smoke "PING" | Out-Null
+$state = Read-State
+if ($state["tabName"] -ne "games") { Fail "Header navigation did not walk every tab." }
+Shot "32-tab-tour"
+Send-Smoke "B" | Out-Null
+Start-Sleep -Milliseconds 450
 
 # Video tab, local playback, and the user's own playlist.
 Send-Smoke "LB" | Out-Null

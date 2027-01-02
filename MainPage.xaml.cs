@@ -28,6 +28,7 @@ namespace Lumen
         readonly DispatcherTimer timer = new DispatcherTimer();
         readonly string[] tabs = { "home", "games", "music", "video", "settings" };
         double pivotSlide;
+        bool headerFocus;
 
         int tab;
         int focus;
@@ -190,7 +191,8 @@ namespace Lumen
                 tabLabels[i].Foreground = on ? new SolidColorBrush(Theme.Text) : new SolidColorBrush(Windows.UI.Color.FromArgb(255, 130, 130, 130));
                 tabLabels[i].FontSize = on ? 36 : 28;
                 tabLabels[i].FontWeight = on ? Windows.UI.Text.FontWeights.Light : Windows.UI.Text.FontWeights.Light;
-                tabFrames[i].BorderBrush = on ? new SolidColorBrush(Theme.Focus) : Brush(0, 0, 0, 0);
+                tabFrames[i].BorderBrush = on && headerFocus ? new SolidColorBrush(Theme.Focus) : (on ? new SolidColorBrush(Theme.Focus) : Brush(0, 0, 0, 0));
+                tabFrames[i].BorderThickness = new Thickness(0, 0, 0, on && headerFocus ? 6 : 4);
             }
         }
 
@@ -865,6 +867,15 @@ namespace Lumen
             if (Math.Abs(pivotSlide) < 0.5) { pivotSlide = 0; HomeRoot.RenderTransform = null; return; }
             pivotSlide *= 0.72;
             HomeRoot.RenderTransform = new TranslateTransform { X = pivotSlide };
+        }
+
+        bool AtTopOfTab()
+        {
+            if (tiles.Count == 0 || focus < 0 || focus >= tiles.Count) return true;
+            double y = tiles[focus].Y;
+            foreach (var tile in tiles)
+                if (tile.Y < y - 4) return false;
+            return true;
         }
 
         void ChangeTab(int delta)
@@ -1644,21 +1655,36 @@ namespace Lumen
                 OpenNowPlaying();
                 return;
             }
+            if (lb || rb)
+            {
+                headerFocus = false;
+                ChangeTab(lb ? -1 : 1);
+                return;
+            }
+            if (headerFocus)
+            {
+                if (left) ChangeTab(-1);
+                if (right) ChangeTab(1);
+                if (down) { headerFocus = false; PaintTabs(); }
+                return;
+            }
             if (myGamesOpen)
             {
-                HandleMyGamesInput(a, x, y, lb, rb, left, right, up, down);
+                if (up && myCategoryIndex == 0) { headerFocus = true; PaintTabs(); return; }
+                HandleMyGamesInput(a, x, y, false, false, left, right, up, down);
                 return;
             }
             if (mediaOpen)
             {
-                HandleMediaInput(a, x, y, lb, rb, left, right, up, down);
+                if (up && mediaCategoryIndex == 0) { headerFocus = true; PaintTabs(); return; }
+                HandleMediaInput(a, x, y, false, false, left, right, up, down);
                 return;
             }
-            if (tab == 1 && (lb || rb)) CycleGroup(lb ? -1 : 1);
-            else
+            if (up && AtTopOfTab())
             {
-                if (lb) ChangeTab(-1);
-                if (rb) ChangeTab(1);
+                headerFocus = true;
+                PaintTabs();
+                return;
             }
             if (left) MoveFocus(-1, 0);
             if (right) MoveFocus(1, 0);
