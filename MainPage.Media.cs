@@ -476,6 +476,7 @@ namespace Lumen
                 {
                     playerOverlay = false;
                     playerOverlayVisibleRecently = false;
+                    overlayQuietUntil = DateTime.UtcNow.AddMilliseconds(800);
                     PaintPlayerOverlay();
                     return;
                 }
@@ -500,8 +501,11 @@ namespace Lumen
 
         bool playerOverlayVisibleRecently;
 
+        DateTime overlayQuietUntil = DateTime.MinValue;
+
         void ShowPlayerOverlay()
         {
+            if (DateTime.UtcNow < overlayQuietUntil) return;
             playerOverlay = true;
             playerOverlayVisibleRecently = true;
             overlayUntil = DateTime.UtcNow.AddSeconds(4);
