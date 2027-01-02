@@ -29,6 +29,7 @@ namespace Lumen
         bool mediaOpen;
         bool playerOpen;
         bool playerOverlay = true;
+        string lastPlayerB = "";
         bool playerPaused;
         int playerIndex;
         int audioTrack;
@@ -470,6 +471,7 @@ namespace Lumen
         {
             if (b)
             {
+                lastPlayerB = playerOverlay ? "hide" : "close";
                 if (playerOverlay)
                 {
                     playerOverlay = false;

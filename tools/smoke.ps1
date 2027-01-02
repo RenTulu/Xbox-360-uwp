@@ -347,7 +347,7 @@ Start-Sleep -Milliseconds 600
 Send-Smoke "PING" | Out-Null
 $state = Read-State
 if ($state["player"] -ne "1") { Fail "First B closed the player instead of the overlay." }
-if ($state["overlay"] -eq "1") { Fail "First B did not hide the player overlay. bSeen=$($state['bSeen']) player=$($state['player'])" }
+if ($state["overlay"] -eq "1") { Fail "First B did not hide the player overlay. bSeen=$($state['bSeen']) player=$($state['player']) playerB=$($state['playerB'])" }
 Send-Smoke "B" | Out-Null
 Start-Sleep -Milliseconds 600
 Send-Smoke "PING" | Out-Null
