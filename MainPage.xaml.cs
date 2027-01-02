@@ -1472,9 +1472,12 @@ namespace Lumen
                 edge.Up = buttons.HasFlag(GamepadButtons.DPadUp) || r.LeftThumbstickY > 0.6;
                 edge.Down = buttons.HasFlag(GamepadButtons.DPadDown) || r.LeftThumbstickY < -0.6;
             }
-            edge.A |= keyA; edge.B |= keyB; edge.X |= keyX; edge.Y |= keyY; edge.Start |= keyStart;
-            edge.Left |= keyLeft; edge.Right |= keyRight; edge.Up |= keyUp; edge.Down |= keyDown;
-            edge.LB |= keyLB; edge.RB |= keyRB;
+            if (!smokeOn)
+            {
+                edge.A |= keyA; edge.B |= keyB; edge.X |= keyX; edge.Y |= keyY; edge.Start |= keyStart;
+                edge.Left |= keyLeft; edge.Right |= keyRight; edge.Up |= keyUp; edge.Down |= keyDown;
+                edge.LB |= keyLB; edge.RB |= keyRB;
+            }
             MergeSmoke(ref edge);
             keyA = keyB = keyX = keyY = keyStart = keyLeft = keyRight = keyUp = keyDown = keyLB = keyRB = false;
 
