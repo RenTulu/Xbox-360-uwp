@@ -499,7 +499,6 @@ Send-Smoke "PING" | Out-Null
 $state = Read-State
 if ($state["theme"] -ne "USB Green") { Fail "Valid theme did not apply. theme=$($state['theme'])" }
 Shot "30-theme-applied"
-Send-Smoke "DOWN" | Out-Null
 Send-Smoke "A" | Out-Null
 Start-Sleep -Milliseconds 800
 Send-Smoke "PING" | Out-Null
