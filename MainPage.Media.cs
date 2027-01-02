@@ -354,6 +354,7 @@ namespace Lumen
             var item = mediaShown[index];
             playerOpen = true;
             playerOverlay = true;
+            overlayWhy = "play";
             playerPaused = false;
             playerError = "";
             overlayUntil = DateTime.UtcNow.AddSeconds(4);
@@ -500,9 +501,12 @@ namespace Lumen
 
         bool playerOverlayVisibleRecently;
 
+        string overlayWhy = "";
+
         void ShowPlayerOverlay()
         {
             playerOverlay = true;
+            overlayWhy = "input";
             playerOverlayVisibleRecently = true;
             overlayUntil = DateTime.UtcNow.AddSeconds(4);
         }
