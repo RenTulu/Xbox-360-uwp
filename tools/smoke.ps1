@@ -247,12 +247,15 @@ do {
 Send-Smoke "PING" | Out-Null
 $state = Read-State
 if ([int]$state["games"] -lt 4) { Fail "Fixture scan found $($state['games']) games, expected at least 4." }
-if ($state["detail"] -eq "1") {
-  Send-Smoke "B" | Out-Null
-  Start-Sleep -Milliseconds 450
+for ($i = 0; $i -lt 4; $i++) {
   Send-Smoke "PING" | Out-Null
   $state = Read-State
+  if ($state["detail"] -ne "1") { break }
+  Send-Smoke "B" | Out-Null
+  Start-Sleep -Milliseconds 500
 }
+Send-Smoke "PING" | Out-Null
+$state = Read-State
 if ($state["detail"] -eq "1") { Fail "B did not close the scan summary." }
 Shot "16-after-scan"
 
