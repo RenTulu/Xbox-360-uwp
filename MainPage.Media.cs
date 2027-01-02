@@ -468,8 +468,11 @@ namespace Lumen
             catch { }
         }
 
+        string lastPlayerInput = "";
+
         void HandlePlayerInput(bool a, bool b, bool lb, bool rb, bool left, bool right, bool up, bool down, bool leftHeld, bool rightHeld)
         {
+            lastPlayerInput = (a ? "A" : "") + (b ? "B" : "") + (lb ? "LB" : "") + (rb ? "RB" : "") + (left ? "L" : "") + (right ? "R" : "") + (up ? "U" : "") + (down ? "D" : "") + (leftHeld ? "l" : "") + (rightHeld ? "r" : "");
             if (b)
             {
                 lastPlayerB = playerOverlay ? "hide" : "close";
@@ -506,7 +509,7 @@ namespace Lumen
         void ShowPlayerOverlay()
         {
             playerOverlay = true;
-            overlayWhy = "input";
+            overlayWhy = "input " + lastPlayerInput;
             playerOverlayVisibleRecently = true;
             overlayUntil = DateTime.UtcNow.AddSeconds(4);
         }
