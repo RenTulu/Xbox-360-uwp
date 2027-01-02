@@ -26,16 +26,21 @@ namespace Lumen.Services
             return next;
         }
 
-        public static Color Accent
-        {
-            get
-            {
-                Catalog.AccentRgb(Name, out var r, out var g, out var b);
-                return Color.FromArgb(255, r, g, b);
-            }
-        }
+        public static Color Accent => Parse(ThemeLibrary.Current?.Accent, Color.FromArgb(255, 16, 124, 16));
 
-        public static Color Focus => Color.FromArgb(255, 93, 194, 30);
+        public static Color Focus => Parse(ThemeLibrary.Current?.Focus, Color.FromArgb(255, 93, 194, 30));
+
+        public static Color Text => Parse(ThemeLibrary.Current?.Text, Color.FromArgb(255, 42, 42, 42));
+
+        public static Color TileColor => Parse(ThemeLibrary.Current?.Tile, Color.FromArgb(255, 47, 47, 47));
+
+        public static Color Page => Parse(ThemeLibrary.Current?.Background, Color.FromArgb(255, 230, 230, 230));
+
+        static Color Parse(string hex, Color fallback)
+        {
+            if (!ThemePack.IsColor(hex)) return fallback;
+            return Color.FromArgb(255, Convert.ToByte(hex.Substring(1, 2), 16), Convert.ToByte(hex.Substring(3, 2), 16), Convert.ToByte(hex.Substring(5, 2), 16));
+        }
         public static Color FocusEdge => Color.FromArgb(255, 16, 124, 16);
         public static bool Dark => Name == "dark" || Background == "dark";
 
@@ -71,6 +76,13 @@ namespace Lumen.Services
 
         public static Brush PageBrush()
         {
+            var tabImage = ThemeLibrary.AssetPath(ThemeLibrary.Current?.Backgrounds != null && ThemeLibrary.Current.Backgrounds.ContainsKey("home") ? ThemeLibrary.Current.Backgrounds["home"] : null);
+            if (tabImage != null)
+            {
+                try { return new ImageBrush { ImageSource = new BitmapImage(new Uri(tabImage)), Stretch = Stretch.UniformToFill }; }
+                catch { }
+            }
+            if (ThemeLibrary.Current != null) return new SolidColorBrush(Page);
             if (Background == "custom")
             {
                 try

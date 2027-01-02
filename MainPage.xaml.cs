@@ -26,7 +26,9 @@ namespace Lumen
         readonly List<Border> tabFrames = new List<Border>();
         readonly List<KeyValuePair<string, string>> folders = new List<KeyValuePair<string, string>>();
         readonly DispatcherTimer timer = new DispatcherTimer();
-        readonly string[] tabs = { "home", "games", "media", "apps", "settings" };
+        readonly string[] tabs = { "home", "games", "music", "video", "settings" };
+        double pivotSlide;
+        bool headerFocus;
 
         int tab;
         int focus;
@@ -40,6 +42,7 @@ namespace Lumen
         bool scanOpen;
         bool browseOpen;
         bool browseMedia;
+        bool browseTheme;
         bool myGamesOpen;
         string myCategoryId = "all";
         bool modalOpen;
@@ -97,6 +100,7 @@ namespace Lumen
             try
             {
                 Theme.ApplyFocusBrushes();
+                ThemeLibrary.EnsureBuiltIns();
                 ApplySafeArea();
                 ApplyTheme();
                 StartSmokeIfRequested();
@@ -163,7 +167,7 @@ namespace Lumen
             tabFrames.Clear();
             foreach (var name in tabs)
             {
-                var tb = new TextBlock { Text = name, FontSize = 28, Foreground = Brush(130, 130, 130) };
+                var tb = new TextBlock { Text = name, FontSize = 32, FontWeight = Windows.UI.Text.FontWeights.Light, Foreground = Brush(130, 130, 130) };
                 var frame = new Border
                 {
                     Child = tb,
@@ -184,9 +188,11 @@ namespace Lumen
             for (int i = 0; i < tabLabels.Count; i++)
             {
                 bool on = i == tab;
-                tabLabels[i].Foreground = on ? Brush(16, 124, 16) : (Theme.Dark ? Brush(190, 190, 190) : Brush(130, 130, 130));
-                tabLabels[i].FontWeight = on ? Windows.UI.Text.FontWeights.SemiBold : Windows.UI.Text.FontWeights.Normal;
-                tabFrames[i].BorderBrush = on ? Brush(93, 194, 30) : Brush(0, 0, 0, 0);
+                tabLabels[i].Foreground = on ? new SolidColorBrush(Theme.Text) : new SolidColorBrush(Windows.UI.Color.FromArgb(255, 130, 130, 130));
+                tabLabels[i].FontSize = on ? 36 : 28;
+                tabLabels[i].FontWeight = on ? Windows.UI.Text.FontWeights.Light : Windows.UI.Text.FontWeights.Light;
+                tabFrames[i].BorderBrush = on && headerFocus ? new SolidColorBrush(Theme.Focus) : (on ? new SolidColorBrush(Theme.Focus) : Brush(0, 0, 0, 0));
+                tabFrames[i].BorderThickness = new Thickness(0, 0, 0, on && headerFocus ? 6 : 4);
             }
         }
 
@@ -211,6 +217,11 @@ namespace Lumen
                 var e = new Ellipse { Width = 10, Height = 10, Fill = Brush(140, 255, 120, 200) };
                 BootCanvas.Children.Add(e);
                 sparks.Add(e);
+            }
+            if (ThemeLibrary.Current != null && !string.IsNullOrWhiteSpace(ThemeLibrary.Current.BootText))
+            {
+                BootName.Text = ThemeLibrary.Current.BootText;
+                BootGlow.Text = ThemeLibrary.Current.BootText;
             }
             BootBrand.Opacity = 0;
             BootBrand.RenderTransform = new TranslateTransform { Y = 18 };
@@ -272,6 +283,16 @@ namespace Lumen
             RailCanvas.Children.Clear();
             PaintTabs();
 
+            if (tab != 1)
+            {
+                myGamesOpen = false;
+                MyGamesRoot.Visibility = Visibility.Collapsed;
+            }
+            if (tab != 2 && tab != 3)
+            {
+                mediaOpen = false;
+                MediaRoot.Visibility = Visibility.Collapsed;
+            }
             if (tab == 0) BuildHome();
             else if (tab == 1)
             {
@@ -280,11 +301,16 @@ namespace Lumen
             }
             else if (tab == 2)
             {
-                OpenMyMedia();
+                OpenMusic();
                 return;
             }
-            else if (tab == 3) BuildApps();
+            else if (tab == 3)
+            {
+                OpenVideo();
+                return;
+            }
             else BuildSettings();
+            HomeRoot.Visibility = Visibility.Visible;
             ApplyTheme();
 
             AddRail("folder", "folder", 0);
@@ -315,11 +341,13 @@ namespace Lumen
             var featured = recent.FirstOrDefault() ?? pinned.FirstOrDefault() ?? games.FirstOrDefault();
             AddGameTile(featured, 0, 0, 316, 316, featured == null ? "no games yet" : featured.Title);
             AddAction("my games", "mygames", 322, 0, 150, 150, true);
-            AddAction("my media", "mymedia", 322, 156, 150, 150, true);
+            AddAction("music", "music", 322, 156, 150, 150, true);
+            AddAction("video", "video", 478, 0, 150, 150, true);
+            AddAction("emulators", "emulators", 478, 156, 150, 150, true);
             int i = 0;
             foreach (var g in pinned.Take(4))
             {
-                AddGameTile(g, 478 + (i % 2) * 156, (i / 2) * 156, 150, 150, g.Title);
+                AddGameTile(g, 634 + (i % 2) * 156, (i / 2) * 156, 150, 150, g.Title);
                 i++;
             }
             double x = 0;
@@ -441,6 +469,16 @@ namespace Lumen
         void ApplyTheme()
         {
             Root.Background = Theme.PageBrush();
+            var fontPath = ThemeLibrary.AssetPath(ThemeLibrary.Current?.Font);
+            if (fontPath != null)
+            {
+                try
+                {
+                    var family = new FontFamily("ms-appdata:///local/themes/" + ThemeLibrary.Current.Id + "/" + ThemeLibrary.Current.Font.Replace('\\', '/'));
+                    foreach (var label in tabLabels) label.FontFamily = family;
+                }
+                catch { }
+            }
             var ink = Theme.Dark ? Brush(235, 235, 235) : Brush(42, 42, 42);
             HintText.Foreground = ink;
             StatusLine.Foreground = ink;
@@ -461,6 +499,19 @@ namespace Lumen
             }
             AddAction("back", "section:", 0, 0, 150, 84, true);
             if (settingsSection == "themes")
+            {
+                AddAction("import theme", "import-theme", 0, 96, 316, 84, true);
+                AddAction("reset theme", "reset-theme", 322, 96, 316, 84, true);
+                int ti = 0;
+                foreach (var pack in ThemeLibrary.List())
+                {
+                    AddAction(pack.Name, "theme:" + pack.Id, (ti % 2) * 322, 196 + (ti / 2) * 92, 306, 84, pack.Id == ThemeLibrary.Current.Id);
+                    ti++;
+                }
+                AddAction("delete custom theme", "delete-theme", 0, 196 + ((ti + 1) / 2) * 92, 316, 84, false);
+                return;
+            }
+            if (settingsSection == "themes-old")
             {
                 AddAction("theme: " + Theme.Name, "cycle-theme", 0, 96, 316, 100, true);
                 AddAction("background: " + Theme.Background, "cycle-bg", 322, 96, 316, 100, true);
@@ -701,7 +752,7 @@ namespace Lumen
             Canvas.SetTop(glow, t.Y - 8);
             TileCanvas.Children.Add(glow);
             t.Glow = glow;
-            var border = new Border { Width = t.W, Height = t.H, Background = bg ?? Brush(40, 40, 40) };
+            var border = new Border { Width = t.W, Height = t.H, Background = bg ?? new SolidColorBrush(Theme.TileColor), CornerRadius = new CornerRadius(ThemeLibrary.Current == null ? 0 : ThemeLibrary.Current.CornerRadius) };
             var grid = new Grid();
             grid.Children.Add(new TextBlock
             {
@@ -822,10 +873,27 @@ namespace Lumen
             if (nextX != null || nextY != null) TileScroll.ChangeView(nextX, nextY, null, true);
         }
 
+        void AnimatePivot()
+        {
+            if (Math.Abs(pivotSlide) < 0.5) { pivotSlide = 0; HomeRoot.RenderTransform = null; return; }
+            pivotSlide *= 0.72;
+            HomeRoot.RenderTransform = new TranslateTransform { X = pivotSlide };
+        }
+
+        bool AtTopOfTab()
+        {
+            if (tiles.Count == 0 || focus < 0 || focus >= tiles.Count) return true;
+            double y = tiles[focus].Y;
+            foreach (var tile in tiles)
+                if (tile.Y < y - 4) return false;
+            return true;
+        }
+
         void ChangeTab(int delta)
         {
             tab = (tab + delta + tabs.Length) % tabs.Length;
             focus = 0;
+            pivotSlide = delta >= 0 ? 80 : -80;
             _ = Sound.PlayAsync(true);
             RebuildTiles();
         }
@@ -861,6 +929,26 @@ namespace Lumen
                 gameGroup = tile.Action.Length > 6 ? tile.Action.Substring(6) : "";
                 focus = 0;
                 RebuildTiles();
+                return;
+            }
+            if (tile.Action != null && tile.Action.StartsWith("theme:"))
+            {
+                try { ThemeLibrary.Apply(tile.Action.Substring(6)); ApplyTheme(); RebuildTiles(); }
+                catch (Exception ex) { ShowDetail("theme", ex.Message, null); }
+                return;
+            }
+            if (tile.Action == "reset-theme") { ThemeLibrary.Reset(); ApplyTheme(); RebuildTiles(); return; }
+            if (tile.Action == "delete-theme")
+            {
+                try { ThemeLibrary.Delete(ThemeLibrary.Current.Id); ApplyTheme(); RebuildTiles(); }
+                catch (Exception ex) { ShowDetail("theme", ex.Message, null); }
+                return;
+            }
+            if (tile.Action == "import-theme")
+            {
+                browseTheme = true;
+                browseMedia = false;
+                await OpenBrowserAsync();
                 return;
             }
             if (tile.Action == "cycle-theme") { Theme.Cycle("theme", "green", "green", "blue", "orange", "purple", "red", "dark"); RebuildTiles(); return; }
@@ -974,10 +1062,23 @@ namespace Lumen
                 ShowDetail("about Neo360", "Neo360 is a game frontend for Xbox Dev Mode.\nIt launches games in an installed emulator such as RetroArch.\nNo games, BIOS files, or box art are bundled.\nYou supply your own legally dumped files.", null);
                 return;
             }
-            if (tile.Action == "mymedia")
+            if (tile.Action == "music")
             {
                 tab = 2;
-                OpenMyMedia();
+                OpenMusic();
+                return;
+            }
+            if (tile.Action == "video" || tile.Action == "mymedia")
+            {
+                tab = 3;
+                OpenVideo();
+                return;
+            }
+            if (tile.Action == "emulators")
+            {
+                tab = 1;
+                myCategoryId = "emu:retroarch";
+                OpenMyGames();
                 return;
             }
             if (tile.Action == "mygames" || tile.Action == "recent" || tile.Action == "pins")
@@ -1315,6 +1416,18 @@ namespace Lumen
                     return;
                 }
                 string err;
+                if (browseTheme)
+                {
+                    var chosen = browseSelected.Values.FirstOrDefault();
+                    CloseBrowser();
+                    var themeError = chosen == null ? "Pick a theme folder." : await ThemeLibrary.ImportAsync(chosen.Path);
+                    tab = 4;
+                    settingsSection = "themes";
+                    RebuildTiles();
+                    if (themeError != null) ShowDetail("theme", themeError, null);
+                    else StatusLine.Text = "theme applied";
+                    return;
+                }
                 if (browseMedia)
                 {
                     err = await MediaLibrary.SaveMediaFoldersAsync(browseSelected.Values);
@@ -1340,7 +1453,15 @@ namespace Lumen
         {
             browseOpen = false;
             BrowseRoot.Visibility = Visibility.Collapsed;
-            if (browseMedia)
+            if (browseTheme)
+            {
+                browseTheme = false;
+                tab = 4;
+                settingsSection = "themes";
+                HomeRoot.Visibility = Visibility.Visible;
+                RebuildTiles();
+            }
+            else if (browseMedia)
             {
                 browseMedia = false;
                 OpenMyMedia();
@@ -1417,6 +1538,7 @@ namespace Lumen
             AnimateMyGames();
             PlayerTick();
             PaintMiniBar();
+            AnimatePivot();
             PollPad();
             if (BootRoot.Visibility == Visibility.Visible)
             {
@@ -1544,21 +1666,36 @@ namespace Lumen
                 OpenNowPlaying();
                 return;
             }
+            if (lb || rb)
+            {
+                headerFocus = false;
+                ChangeTab(lb ? -1 : 1);
+                return;
+            }
+            if (headerFocus)
+            {
+                if (left) ChangeTab(-1);
+                if (right) ChangeTab(1);
+                if (down) { headerFocus = false; PaintTabs(); }
+                return;
+            }
             if (myGamesOpen)
             {
-                HandleMyGamesInput(a, x, y, lb, rb, left, right, up, down);
+                if (up && myCategoryIndex == 0) { headerFocus = true; PaintTabs(); return; }
+                HandleMyGamesInput(a, x, y, false, false, left, right, up, down);
                 return;
             }
             if (mediaOpen)
             {
-                HandleMediaInput(a, x, y, lb, rb, left, right, up, down);
+                if (up && mediaCategoryIndex == 0) { headerFocus = true; PaintTabs(); return; }
+                HandleMediaInput(a, x, y, false, false, left, right, up, down);
                 return;
             }
-            if (tab == 1 && (lb || rb)) CycleGroup(lb ? -1 : 1);
-            else
+            if (up && AtTopOfTab())
             {
-                if (lb) ChangeTab(-1);
-                if (rb) ChangeTab(1);
+                headerFocus = true;
+                PaintTabs();
+                return;
             }
             if (left) MoveFocus(-1, 0);
             if (right) MoveFocus(1, 0);

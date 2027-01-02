@@ -9,5 +9,6 @@
   <ItemGroup>
     <Compile Include="..\Services\Catalog.cs" Link="Catalog.cs" />
     <Compile Include="..\Services\MediaCatalog.cs" Link="MediaCatalog.cs" />
+    <Compile Include="..\Services\ThemePack.cs" Link="ThemePack.cs" />
   </ItemGroup>
 </Project>

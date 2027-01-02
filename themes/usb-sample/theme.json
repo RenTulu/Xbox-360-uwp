@@ -1,0 +1,1 @@
+{ "id": "usb-sample", "name": "USB Sample", "layout": "metro", "accent": "#107C10", "background": "#E6E6E6", "text": "#2A2A2A", "tile": "#2F2F2F", "focus": "#5DC21E", "bootText": "Neo360", "cornerRadius": 0, "tileSize": 150, "pivot": "metro", "sounds": {}, "backgrounds": {}, "icons": {} }

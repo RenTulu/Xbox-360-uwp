@@ -55,6 +55,8 @@
     <Compile Include="Services\MediaCatalog.cs" />
     <Compile Include="Services\MediaLibrary.cs" />
     <Compile Include="Services\Theme.cs" />
+    <Compile Include="Services\ThemePack.cs" />
+    <Compile Include="Services\ThemeLibrary.cs" />
     <Compile Include="Services\Emulators.cs" />
     <Compile Include="Services\Art.cs" />
     <Compile Include="Services\Store.cs" />

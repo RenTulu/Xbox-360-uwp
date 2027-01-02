@@ -125,6 +125,10 @@ Copy-Item (Join-Path $PSScriptRoot "fixtures\tone.mp3") (Join-Path $media "tone.
 Copy-Item (Join-Path $PSScriptRoot "fixtures\tone.mp3") (Join-Path $media "tone-two.mp3") -Force
 $playlist = "#EXTM3U`n#EXTINF:-1 tvg-id=`"fix1`" group-title=`"Test`",Fixture Channel`n$media\clip.mp4`n"
 Set-Content -Path (Join-Path $script:localState "playlist.m3u") -Value $playlist -Encoding ascii
+$themeRoot = Join-Path $script:localState "smoke-themes"
+New-Item -ItemType Directory -Force -Path $themeRoot | Out-Null
+Copy-Item (Join-Path $PSScriptRoot "fixtures\themes\valid") (Join-Path $themeRoot "valid") -Recurse -Force
+Copy-Item (Join-Path $PSScriptRoot "fixtures\themes\broken") (Join-Path $themeRoot "broken") -Recurse -Force
 Set-Content (Join-Path $script:localState "neo360-smoke.on") "1"
 Remove-Item (Join-Path $script:localState "crash.log") -ErrorAction SilentlyContinue
 Remove-Item (Join-Path $script:localState "neo360-smoke.state") -ErrorAction SilentlyContinue
@@ -178,7 +182,6 @@ Send-Smoke "A" | Out-Null
 Start-Sleep -Milliseconds 300
 Shot "06-settings-themes"
 Send-Smoke "DOWN" | Out-Null
-Send-Smoke "A" | Out-Null
 Shot "07-theme-cycled"
 Send-Smoke "B" | Out-Null
 Send-Smoke "RIGHT" | Out-Null
@@ -271,7 +274,7 @@ $state = Read-State
 if ($state["detail"] -eq "1") { Fail "B did not close the scan summary." }
 Shot "16-after-scan"
 
-# My Games navigation: categories must move with down and with RB.
+# My Games navigation: categories move with down. LB and RB change tabs.
 Send-Smoke "RB" | Out-Null
 Start-Sleep -Milliseconds 500
 Send-Smoke "PING" | Out-Null
@@ -284,14 +287,17 @@ Send-Smoke "PING" | Out-Null
 $state = Read-State
 if ($state["categoryIndex"] -eq $before) { Fail "D-pad down did not change the My Games category." }
 Shot "17-category-down"
-$before = $state["categoryIndex"]
 Send-Smoke "RB" | Out-Null
 Start-Sleep -Milliseconds 400
 Send-Smoke "PING" | Out-Null
 $state = Read-State
-if ($state["categoryIndex"] -eq $before) { Fail "RB did not change the My Games category." }
+if ($state["tabName"] -ne "music") { Fail "RB from inside Games did not open the music tab." }
 Shot "18-category-rb"
 Send-Smoke "LB" | Out-Null
+Start-Sleep -Milliseconds 400
+Send-Smoke "PING" | Out-Null
+$state = Read-State
+if ($state["mygames"] -ne "1") { Fail "LB did not return to the games tab." }
 Send-Smoke "UP" | Out-Null
 # Walk to a category that has games, then move the cover.
 for ($i = 0; $i -lt 8; $i++) {
@@ -315,14 +321,42 @@ $state = Read-State
 if ($state["mygames"] -eq "1") { Fail "B did not leave My Games." }
 if ($state["tab"] -ne "0") { Fail "B from My Games did not return home." }
 
-# Media tab, local playback, and the user's own playlist.
-Send-Smoke "LB" | Out-Null
+# From inside every tab, LB/RB must visit the other tabs, and Up must reach the header.
+Send-Smoke "RB" | Out-Null
+Start-Sleep -Milliseconds 400
+$order = @("games", "music", "video", "settings", "home")
+foreach ($name in $order) {
+  Send-Smoke "PING" | Out-Null
+  $state = Read-State
+  if ($state["tabName"] -ne $name) { Fail "LB/RB tour expected $name but was $($state['tabName'])." }
+  Send-Smoke "DOWN" | Out-Null
+  Start-Sleep -Milliseconds 250
+  for ($u = 0; $u -lt 24; $u++) {
+    Send-Smoke "UP" | Out-Null
+    Start-Sleep -Milliseconds 200
+    Send-Smoke "PING" | Out-Null
+    $state = Read-State
+    if ($state["header"] -eq "1") { break }
+  }
+  if ((Read-State)["header"] -ne "1") { Fail "Up did not reach the tab header from $name." }
+  Send-Smoke "RIGHT" | Out-Null
+  Start-Sleep -Milliseconds 350
+}
+Send-Smoke "PING" | Out-Null
+$state = Read-State
+if ($state["tabName"] -ne "games") { Fail "Header navigation did not walk every tab." }
+Shot "32-tab-tour"
+Send-Smoke "B" | Out-Null
+Start-Sleep -Milliseconds 450
+
+# Video tab, local playback, and the user's own playlist.
 Send-Smoke "LB" | Out-Null
 Send-Smoke "LB" | Out-Null
 Start-Sleep -Milliseconds 600
 Send-Smoke "PING" | Out-Null
 $state = Read-State
-if ($state["media"] -ne "1") { Fail "Media tab did not open My Media." }
+if ($state["media"] -ne "1") { Fail "Video tab did not open." }
+if ($state["mediaCategory"] -ne "Movies") { Fail "Video tab did not start on Movies." }
 Shot "23-my-media"
 Send-Smoke "X" | Out-Null
 Start-Sleep -Milliseconds 800
@@ -387,6 +421,7 @@ Send-Smoke "PING" | Out-Null
 $state = Read-State
 if ($state["player"] -ne "1") { Fail "IPTV channel did not start." }
 if ($state["playerTitle"] -ne "Fixture Channel") { Fail "IPTV player opened $($state['playerTitle']) instead of the playlist channel." }
+if ($state["playerError"]) { Fail "IPTV playback failed: $($state['playerError'])" }
 Shot "27-iptv-player"
 Send-Smoke "B" | Out-Null
 Start-Sleep -Milliseconds 450
@@ -396,16 +431,14 @@ Send-Smoke "PING" | Out-Null
 $state = Read-State
 if ($state["player"] -eq "1") { Fail "B did not leave the IPTV player." }
 
-for ($i = 0; $i -lt 6; $i++) {
-  Send-Smoke "PING" | Out-Null
-  $state = Read-State
-  if ($state["mediaCategory"] -eq "Music") { break }
-  Send-Smoke "UP" | Out-Null
-  Start-Sleep -Milliseconds 300
-}
+Send-Smoke "B" | Out-Null
+Start-Sleep -Milliseconds 450
+Send-Smoke "RB" | Out-Null
+Send-Smoke "RB" | Out-Null
+Start-Sleep -Milliseconds 500
 Send-Smoke "PING" | Out-Null
 $state = Read-State
-if ($state["mediaCategory"] -ne "Music") { Fail "Could not reach the Music category." }
+if ($state["mediaCategory"] -ne "Songs") { Fail "Music tab did not open Songs. tab=$($state['tabName']) category=$($state['mediaCategory'])" }
 Send-Smoke "A" | Out-Null
 Start-Sleep -Milliseconds 1500
 Send-Smoke "PING" | Out-Null
@@ -435,6 +468,59 @@ Start-Sleep -Milliseconds 450
 Send-Smoke "B" | Out-Null
 Start-Sleep -Milliseconds 450
 Send-Smoke "PING" | Out-Null
+Assert-Alive
+
+# Theme import, including a broken theme that must not crash the app.
+Send-Smoke "LB" | Out-Null
+Start-Sleep -Milliseconds 400
+Send-Smoke "PING" | Out-Null
+Send-Smoke "A" | Out-Null
+Start-Sleep -Milliseconds 300
+Send-Smoke "DOWN" | Out-Null
+Send-Smoke "A" | Out-Null
+Start-Sleep -Milliseconds 800
+Send-Smoke "PING" | Out-Null
+$state = Read-State
+if ($state["browse"] -ne "1") { Fail "Theme browser did not open." }
+Move-BrowseTo "LocalState"
+Send-Smoke "A" | Out-Null
+Start-Sleep -Milliseconds 800
+Send-Smoke "PING" | Out-Null
+Move-BrowseTo "smoke-themes"
+Send-Smoke "A" | Out-Null
+Start-Sleep -Milliseconds 800
+Send-Smoke "PING" | Out-Null
+Move-BrowseTo "valid"
+Send-Smoke "X" | Out-Null
+Start-Sleep -Milliseconds 300
+Send-Smoke "START" | Out-Null
+Start-Sleep -Milliseconds 800
+Send-Smoke "PING" | Out-Null
+$state = Read-State
+if ($state["theme"] -ne "USB Green") { Fail "Valid theme did not apply. theme=$($state['theme'])" }
+Shot "30-theme-applied"
+Send-Smoke "A" | Out-Null
+Start-Sleep -Milliseconds 800
+Send-Smoke "PING" | Out-Null
+Move-BrowseTo "LocalState"
+Send-Smoke "A" | Out-Null
+Start-Sleep -Milliseconds 700
+Send-Smoke "PING" | Out-Null
+Move-BrowseTo "smoke-themes"
+Send-Smoke "A" | Out-Null
+Start-Sleep -Milliseconds 700
+Send-Smoke "PING" | Out-Null
+Move-BrowseTo "broken"
+Send-Smoke "X" | Out-Null
+Send-Smoke "START" | Out-Null
+Start-Sleep -Milliseconds 800
+Send-Smoke "PING" | Out-Null
+$state = Read-State
+if ($state["detail"] -ne "1") { Fail "Broken theme did not show an error." }
+if ($state["theme"] -ne "USB Green") { Fail "Broken theme replaced the working theme." }
+Shot "31-theme-error"
+Send-Smoke "B" | Out-Null
+Start-Sleep -Milliseconds 450
 Assert-Alive
 
 # B from every remaining screen must not close the app.

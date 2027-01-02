@@ -170,6 +170,10 @@ namespace Lumen
             sb.Append("overlayWhy=").Append(overlayWhy ?? "").Append('\n');
             sb.Append("paused=").Append(PlayerIsPaused ? "1" : "0").Append('\n');
             sb.Append("playerTitle=").Append(PlayerTitleText).Append('\n');
+            sb.Append("playerError=").Append(playerError ?? "").Append('\n');
+            sb.Append("theme=").Append(ThemeLibrary.Current?.Name ?? "").Append('\n');
+            sb.Append("header=").Append(headerFocus ? "1" : "0").Append('\n');
+            sb.Append("tabName=").Append(tabs[Math.Max(0, Math.Min(tab, tabs.Length - 1))]).Append('\n');
             sb.Append("nowPlaying=").Append(NowPlayingIsOpen ? "1" : "0").Append('\n');
             sb.Append("music=").Append(MusicIsPlaying ? "1" : "0").Append('\n');
             sb.Append("mini=").Append(MiniBarVisible ? "1" : "0").Append('\n');

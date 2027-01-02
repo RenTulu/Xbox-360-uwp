@@ -23,7 +23,7 @@ namespace Lumen
         readonly List<MediaItem> mediaShown = new List<MediaItem>();
         readonly List<IptvChannel> iptvChannels = new List<IptvChannel>();
         readonly List<EpgProgram> epgPrograms = new List<EpgProgram>();
-        readonly List<string> mediaCategories = MediaCatalog.Categories();
+        List<string> mediaCategories = MediaCatalog.VideoCategories();
         int mediaCategoryIndex;
         int mediaCoverIndex;
         bool mediaOpen;
@@ -98,6 +98,20 @@ namespace Lumen
             StatusLine.Text = epg ? "guide saved" : "playlist saved";
         }
 
+        void OpenMusic()
+        {
+            mediaCategories = MediaCatalog.MusicCategories();
+            mediaCategoryIndex = 0;
+            OpenMyMedia();
+        }
+
+        void OpenVideo()
+        {
+            mediaCategories = MediaCatalog.VideoCategories();
+            mediaCategoryIndex = 0;
+            OpenMyMedia();
+        }
+
         void OpenMyMedia()
         {
             mediaOpen = true;
@@ -132,9 +146,13 @@ namespace Lumen
             if (id == "recent")
             {
                 var ids = Store.GetList("mediaRecent");
-                return ids.Select(x => mediaItems.FirstOrDefault(m => m.Id == x) ?? iptvChannels.Select(ChannelItem).FirstOrDefault(m => m.Id == x)).Where(m => m != null).ToList();
+                var found = ids.Select(x => mediaItems.FirstOrDefault(m => m.Id == x) ?? iptvChannels.Select(ChannelItem).FirstOrDefault(m => m.Id == x)).Where(m => m != null);
+                if (mediaCategories.Contains("songs")) return found.Where(m => m.Kind == "music").ToList();
+                return found.Where(m => m.Kind != "music").ToList();
             }
             if (id == "iptv") return iptvChannels.Select(ChannelItem).ToList();
+            if (id == "songs") return mediaItems.Where(m => m.Kind == "music").ToList();
+            if (id == "queue") return musicQueue.ToList();
             return mediaItems.Where(m => m.Kind == id).ToList();
         }
 
@@ -154,8 +172,8 @@ namespace Lumen
 
         void HandleMediaInput(bool a, bool x, bool y, bool lb, bool rb, bool left, bool right, bool up, bool down)
         {
-            if (up || lb) MoveMediaCategory(-1);
-            if (down || rb) MoveMediaCategory(1);
+            if (up) MoveMediaCategory(-1);
+            if (down) MoveMediaCategory(1);
             if (left) MoveMediaCover(-1);
             if (right) MoveMediaCover(1);
             if (a)

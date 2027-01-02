@@ -88,8 +88,8 @@ namespace Lumen
 
         void HandleMyGamesInput(bool a, bool x, bool y, bool lb, bool rb, bool left, bool right, bool up, bool down)
         {
-            if (up || lb) MoveMyCategory(-1);
-            if (down || rb) MoveMyCategory(1);
+            if (up) MoveMyCategory(-1);
+            if (down) MoveMyCategory(1);
             if (left) MoveMyCover(-1);
             if (right) MoveMyCover(1);
             if (a) _ = ActivateMyGamesAsync();
