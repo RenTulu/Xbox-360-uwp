@@ -23,6 +23,7 @@ namespace Neo360.Tests
             ThemeCycleAndAccent();
             MyGamesCategoriesAndClampedNavigation();
             MediaKindsPlaylistsAndResume();
+            ThemePackValidation();
             if (fails > 0)
             {
                 Console.Error.WriteLine(fails + " tests failed");
@@ -219,6 +220,8 @@ namespace Neo360.Tests
             Expect("News", channels[0].Group);
             Expect("fix1", channels[0].TvgId);
             Expect(@"C:\LocalState\clip.mp4", channels[0].Url);
+            var absolute = MediaCatalog.ParseM3u("#EXTM3U\n#EXTINF:-1,Fixture\nC:\\media\\clip.mp4\n", @"C:\LocalState\playlist.m3u");
+            Expect(@"C:\media\clip.mp4", absolute[0].Url);
             var remote = MediaCatalog.ParseM3u("#EXTM3U\n#EXTINF:-1,Live\nhttps://example.test/live.m3u8\n", "https://example.test/list.m3u");
             Expect("https://example.test/live.m3u8", remote[0].Url);
             var epg = MediaCatalog.ParseXmltv("<tv><programme start=\"20270101000000\" stop=\"20270101010000\" channel=\"fix1\"><title>Night News</title></programme></tv>");
@@ -228,6 +231,20 @@ namespace Neo360.Tests
             Expect(0.0, MediaCatalog.ResumePosition(118, 120));
             Expect("movie", MediaCatalog.Categories()[0]);
             Expect("Recently Watched", MediaCatalog.CategoryLabel("recent"));
+        }
+
+        static void ThemePackValidation()
+        {
+            var good = "{ \"name\": \"USB\", \"accent\": \"#107C10\", \"background\": \"#E6E6E6\", \"text\": \"#222222\", \"tile\": \"#333333\", \"focus\": \"#5DC21E\", \"layout\": \"metro\", \"sounds\": { \"navigate\": \"nav.wav\" } }";
+            Expect(null, ThemePack.Validate(good, new[] { "nav.wav" }));
+            Expect("theme.json needs a name.", ThemePack.Validate("{ \"accent\": \"#107C10\" }", null));
+            var badColor = ThemePack.Validate("{ \"name\": \"Bad\", \"accent\": \"green\" }", null);
+            if (badColor == null || badColor.IndexOf("RRGGBB", StringComparison.Ordinal) < 0) { fails++; Console.Error.WriteLine("FAIL bad color"); }
+            var missing = ThemePack.Validate(good, new string[0]);
+            if (missing == null || missing.IndexOf("missing", StringComparison.Ordinal) < 0) { fails++; Console.Error.WriteLine("FAIL missing sound"); }
+            var escape = ThemePack.Validate("{ \"name\": \"Bad\", \"font\": \"../secret.ttf\" }", null);
+            if (escape == null) { fails++; Console.Error.WriteLine("FAIL path escape"); }
+            Expect("blade", ThemePack.Parse("{ \"name\": \"Blade\", \"layout\": \"blade\" }").Layout);
         }
 
         static void Expect(object expected, object actual)

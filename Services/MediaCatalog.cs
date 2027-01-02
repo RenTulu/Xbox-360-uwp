@@ -54,7 +54,17 @@ namespace Lumen.Services
 
         public static List<string> Categories()
         {
-            return new List<string> { "movie", "tv", "music", "iptv", "recent" };
+            return VideoCategories();
+        }
+
+        public static List<string> VideoCategories()
+        {
+            return new List<string> { "movie", "tv", "iptv", "recent" };
+        }
+
+        public static List<string> MusicCategories()
+        {
+            return new List<string> { "songs", "queue", "recent" };
         }
 
         public static string CategoryLabel(string id)
@@ -63,6 +73,8 @@ namespace Lumen.Services
             {
                 case "tv": return "TV/Videos";
                 case "music": return "Music";
+                case "songs": return "Songs";
+                case "queue": return "Queue";
                 case "iptv": return "IPTV";
                 case "recent": return "Recently Watched";
                 default: return "Movies";
@@ -169,6 +181,8 @@ namespace Lumen.Services
                 entry.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
                 entry.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
                 return entry;
+            if (entry.Length >= 2 && entry[1] == ':') return entry;
+            if (entry.StartsWith("\\\\")) return entry;
             if (string.IsNullOrWhiteSpace(baseUrl)) return entry;
             try
             {
