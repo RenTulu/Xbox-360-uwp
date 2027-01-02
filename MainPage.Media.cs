@@ -232,7 +232,7 @@ namespace Lumen
                     Child = new TextBlock
                     {
                         Text = (on ? "■  " : "") + MediaCatalog.CategoryLabel(mediaCategories[i]),
-                        FontSize = on ? 32 : 20,
+                        FontSize = on ? 28 : 18,
                         Foreground = new SolidColorBrush(on ? Color.FromArgb(255, 20, 20, 20) : Color.FromArgb(255, 90, 90, 90))
                     }
                 };

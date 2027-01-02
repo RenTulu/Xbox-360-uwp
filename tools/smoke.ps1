@@ -368,9 +368,16 @@ Send-Smoke "PING" | Out-Null
 $state = Read-State
 if ($state["player"] -eq "1") { Fail "Second B did not leave the player. overlay=$($state['overlay'])" }
 Assert-Alive
-for ($i = 0; $i -lt 4; $i++) { Send-Smoke "DOWN" | Out-Null; Start-Sleep -Milliseconds 250 }
+for ($i = 0; $i -lt 6; $i++) {
+  Send-Smoke "PING" | Out-Null
+  $state = Read-State
+  if ($state["mediaCategory"] -eq "IPTV") { break }
+  Send-Smoke "DOWN" | Out-Null
+  Start-Sleep -Milliseconds 300
+}
 Send-Smoke "PING" | Out-Null
 $state = Read-State
+if ($state["mediaCategory"] -ne "IPTV") { Fail "Could not reach the IPTV category." }
 if ([int]$state["iptvCount"] -lt 1) { Fail "Local playlist did not load." }
 Shot "26-iptv"
 Send-Smoke "A" | Out-Null
@@ -378,6 +385,7 @@ Start-Sleep -Milliseconds 1500
 Send-Smoke "PING" | Out-Null
 $state = Read-State
 if ($state["player"] -ne "1") { Fail "IPTV channel did not start." }
+if ($state["playerTitle"] -ne "Fixture Channel") { Fail "IPTV player opened $($state['playerTitle']) instead of the playlist channel." }
 Shot "27-iptv-player"
 Send-Smoke "B" | Out-Null
 Start-Sleep -Milliseconds 450
