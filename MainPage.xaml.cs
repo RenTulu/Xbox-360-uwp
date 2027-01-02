@@ -283,6 +283,16 @@ namespace Lumen
             RailCanvas.Children.Clear();
             PaintTabs();
 
+            if (tab != 1)
+            {
+                myGamesOpen = false;
+                MyGamesRoot.Visibility = Visibility.Collapsed;
+            }
+            if (tab != 2 && tab != 3)
+            {
+                mediaOpen = false;
+                MediaRoot.Visibility = Visibility.Collapsed;
+            }
             if (tab == 0) BuildHome();
             else if (tab == 1)
             {
@@ -300,6 +310,7 @@ namespace Lumen
                 return;
             }
             else BuildSettings();
+            HomeRoot.Visibility = Visibility.Visible;
             ApplyTheme();
 
             AddRail("folder", "folder", 0);

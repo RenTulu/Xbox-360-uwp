@@ -433,11 +433,12 @@ if ($state["player"] -eq "1") { Fail "B did not leave the IPTV player." }
 
 Send-Smoke "B" | Out-Null
 Start-Sleep -Milliseconds 450
-Send-Smoke "LB" | Out-Null
+Send-Smoke "RB" | Out-Null
+Send-Smoke "RB" | Out-Null
 Start-Sleep -Milliseconds 500
 Send-Smoke "PING" | Out-Null
 $state = Read-State
-if ($state["mediaCategory"] -ne "Songs") { Fail "Music tab did not open Songs." }
+if ($state["mediaCategory"] -ne "Songs") { Fail "Music tab did not open Songs. tab=$($state['tabName']) category=$($state['mediaCategory'])" }
 Send-Smoke "A" | Out-Null
 Start-Sleep -Milliseconds 1500
 Send-Smoke "PING" | Out-Null
