@@ -57,7 +57,10 @@ namespace Lumen
             {
                 var cmdPath = Path.Combine(ApplicationData.Current.LocalFolder.Path, "neo360-smoke.cmd");
                 if (!File.Exists(cmdPath)) return;
-                var line = File.ReadAllText(cmdPath).Trim();
+                string line;
+                using (var stream = new FileStream(cmdPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                using (var reader = new StreamReader(stream))
+                    line = reader.ReadToEnd().Trim();
                 if (string.IsNullOrEmpty(line)) return;
                 var parts = line.Split('|');
                 if (parts.Length < 2) return;

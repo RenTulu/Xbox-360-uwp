@@ -44,7 +44,18 @@ $seq = 0
 function Send-Smoke([string]$command, [string]$arg = "") {
   $script:seq++
   $line = if ($arg) { "$($script:seq)|$command|$arg" } else { "$($script:seq)|$command" }
-  Set-Content -Path (Join-Path $script:localState "neo360-smoke.cmd") -Value $line -Encoding ascii
+  $cmdPath = Join-Path $script:localState "neo360-smoke.cmd"
+  $wrote = $false
+  for ($w = 0; $w -lt 8; $w++) {
+    try {
+      [System.IO.File]::WriteAllText($cmdPath, $line)
+      $wrote = $true
+      break
+    } catch {
+      Start-Sleep -Milliseconds 80
+    }
+  }
+  if (-not $wrote) { Fail "Could not write the smoke command." }
   $deadline = (Get-Date).AddSeconds(20)
   do {
     Start-Sleep -Milliseconds 200
