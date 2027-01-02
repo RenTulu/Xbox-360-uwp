@@ -51,6 +51,7 @@
     <Compile Include="MainPage.Smoke.cs" />
     <Compile Include="MainPage.MyGames.cs" />
     <Compile Include="MainPage.Media.cs" />
+    <Compile Include="MainPage.Transport.cs" />
     <Compile Include="Services\MediaCatalog.cs" />
     <Compile Include="Services\MediaLibrary.cs" />
     <Compile Include="Services\Theme.cs" />

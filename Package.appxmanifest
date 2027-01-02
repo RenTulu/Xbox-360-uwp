@@ -2,8 +2,9 @@
 <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
          xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest"
          xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
          xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-         IgnorableNamespaces="uap mp rescap">
+         IgnorableNamespaces="uap uap3 mp rescap">
   <Identity Name="Neo360.Frontend" Publisher="CN=Neo360" Version="1.0.0.0" />
   <mp:PhoneIdentity PhoneProductId="8f2c1a90-4b77-4e21-9d55-1c6a0e8b3f42" PhonePublisherId="00000000-0000-0000-0000-000000000000" />
   <Properties>
@@ -101,6 +102,7 @@
   </Applications>
   <Capabilities>
     <Capability Name="internetClient" />
+    <uap3:Capability Name="backgroundMediaPlayback" />
     <uap:Capability Name="removableStorage" />
     <rescap:Capability Name="broadFileSystemAccess" />
   </Capabilities>

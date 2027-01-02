@@ -158,7 +158,13 @@ namespace Lumen
             if (down || rb) MoveMediaCategory(1);
             if (left) MoveMediaCover(-1);
             if (right) MoveMediaCover(1);
-            if (a) _ = PlayMediaAsync(mediaCoverIndex);
+            if (a)
+            {
+                if (mediaCoverIndex >= 0 && mediaCoverIndex < mediaShown.Count && mediaShown[mediaCoverIndex].Kind == "music")
+                    _ = PlayMusicAsync(mediaCoverIndex);
+                else
+                    _ = PlayMediaAsync(mediaCoverIndex);
+            }
             if (y) ToggleMediaFavorite();
             if (x) _ = AddMediaFoldersAsync();
         }
@@ -378,7 +384,9 @@ namespace Lumen
 
         async System.Threading.Tasks.Task StartPlaybackAsync(MediaItem item)
         {
+            if (musicBackground) StopMusic();
             EnsurePlayer();
+            EnsureTransport();
             ffmpegSource = null;
             var resume = MediaCatalog.ResumePosition(MediaLibrary.SavedPosition(item.Id), 0);
             bool live = item.Kind == "iptv" || (item.Path ?? "").IndexOf(".m3u8", StringComparison.OrdinalIgnoreCase) >= 0;
@@ -393,12 +401,15 @@ namespace Lumen
             if (!live && resume > 0 && mediaPlayer.PlaybackSession != null)
                 mediaPlayer.PlaybackSession.Position = TimeSpan.FromSeconds(resume);
             mediaPlayer.Play();
+            playerPaused = false;
+            UpdateTransportDisplay(true);
         }
 
         void EnsurePlayer()
         {
             if (mediaPlayer != null) return;
-            mediaPlayer = new MediaPlayer { AutoPlay = true };
+            mediaPlayer = new MediaPlayer { AutoPlay = true, AudioCategory = MediaPlayerAudioCategory.Media };
+            mediaPlayer.CommandManager.IsEnabled = false;
             PlayerView.SetMediaPlayer(mediaPlayer);
         }
 
@@ -568,6 +579,7 @@ namespace Lumen
             catch { }
             ffmpegSource = null;
             playerOpen = false;
+            UpdateTransportStatus();
             PlayerRoot.Visibility = Visibility.Collapsed;
             if (mediaOpen)
             {

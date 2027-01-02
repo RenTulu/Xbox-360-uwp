@@ -170,6 +170,11 @@ namespace Lumen
             sb.Append("overlayWhy=").Append(overlayWhy ?? "").Append('\n');
             sb.Append("paused=").Append(PlayerIsPaused ? "1" : "0").Append('\n');
             sb.Append("playerTitle=").Append(PlayerTitleText).Append('\n');
+            sb.Append("nowPlaying=").Append(NowPlayingIsOpen ? "1" : "0").Append('\n');
+            sb.Append("music=").Append(MusicIsPlaying ? "1" : "0").Append('\n');
+            sb.Append("mini=").Append(MiniBarVisible ? "1" : "0").Append('\n');
+            sb.Append("smtc=").Append(TransportTitle).Append('\n');
+            sb.Append("nowTitle=").Append(NowPlayingTitle).Append('\n');
             File.WriteAllText(Path.Combine(ApplicationData.Current.LocalFolder.Path, "neo360-smoke.state"), sb.ToString());
         }
     }

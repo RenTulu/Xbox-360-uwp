@@ -122,6 +122,7 @@ New-Item -ItemType Directory -Force -Path $media | Out-Null
 Copy-Item (Join-Path $PSScriptRoot "fixtures\clip.mp4") (Join-Path $media "clip.mp4") -Force
 Copy-Item (Join-Path $PSScriptRoot "fixtures\clip.srt") (Join-Path $media "clip.srt") -Force
 Copy-Item (Join-Path $PSScriptRoot "fixtures\tone.mp3") (Join-Path $media "tone.mp3") -Force
+Copy-Item (Join-Path $PSScriptRoot "fixtures\tone.mp3") (Join-Path $media "tone-two.mp3") -Force
 $playlist = "#EXTM3U`n#EXTINF:-1 tvg-id=`"fix1`" group-title=`"Test`",Fixture Channel`n$media\clip.mp4`n"
 Set-Content -Path (Join-Path $script:localState "playlist.m3u") -Value $playlist -Encoding ascii
 Set-Content (Join-Path $script:localState "neo360-smoke.on") "1"
@@ -389,6 +390,46 @@ if ($state["playerTitle"] -ne "Fixture Channel") { Fail "IPTV player opened $($s
 Shot "27-iptv-player"
 Send-Smoke "B" | Out-Null
 Start-Sleep -Milliseconds 450
+Send-Smoke "B" | Out-Null
+Start-Sleep -Milliseconds 450
+Send-Smoke "PING" | Out-Null
+$state = Read-State
+if ($state["player"] -eq "1") { Fail "B did not leave the IPTV player." }
+
+for ($i = 0; $i -lt 6; $i++) {
+  Send-Smoke "PING" | Out-Null
+  $state = Read-State
+  if ($state["mediaCategory"] -eq "Music") { break }
+  Send-Smoke "UP" | Out-Null
+  Start-Sleep -Milliseconds 300
+}
+Send-Smoke "PING" | Out-Null
+$state = Read-State
+if ($state["mediaCategory"] -ne "Music") { Fail "Could not reach the Music category." }
+Send-Smoke "A" | Out-Null
+Start-Sleep -Milliseconds 1500
+Send-Smoke "PING" | Out-Null
+$state = Read-State
+if ($state["nowPlaying"] -ne "1") { Fail "Now playing did not open for music." }
+if (-not $state["smtc"]) { Fail "Guide media controls did not get a track title." }
+Shot "28-now-playing"
+Send-Smoke "RB" | Out-Null
+Start-Sleep -Milliseconds 800
+Send-Smoke "Y" | Out-Null
+Send-Smoke "X" | Out-Null
+Send-Smoke "B" | Out-Null
+Start-Sleep -Milliseconds 600
+Send-Smoke "PING" | Out-Null
+$state = Read-State
+if ($state["nowPlaying"] -eq "1") { Fail "B did not leave now playing." }
+if ($state["music"] -ne "1") { Fail "Music stopped when leaving now playing." }
+if ($state["mini"] -ne "1") { Fail "Mini now-playing bar did not appear." }
+Shot "29-mini-bar"
+Send-Smoke "START" | Out-Null
+Start-Sleep -Milliseconds 500
+Send-Smoke "PING" | Out-Null
+$state = Read-State
+if ($state["nowPlaying"] -ne "1") { Fail "Menu did not reopen now playing." }
 Send-Smoke "B" | Out-Null
 Start-Sleep -Milliseconds 450
 Send-Smoke "B" | Out-Null

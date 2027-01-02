@@ -1416,6 +1416,7 @@ namespace Lumen
             SmokeTick();
             AnimateMyGames();
             PlayerTick();
+            PaintMiniBar();
             PollPad();
             if (BootRoot.Visibility == Visibility.Visible)
             {
@@ -1505,7 +1506,8 @@ namespace Lumen
             if (b)
             {
                 smokeBSeen++;
-                if (playerOpen) HandlePlayerInput(false, true, false, false, false, false, false, false, false, false);
+                if (nowPlayingOpen) CloseNowPlaying();
+                else if (playerOpen) HandlePlayerInput(false, true, false, false, false, false, false, false, false, false);
                 else HandleBackRequest();
                 return;
             }
@@ -1527,9 +1529,19 @@ namespace Lumen
                 if (y) _ = PinOrMenuAsync();
                 return;
             }
+            if (nowPlayingOpen)
+            {
+                HandleNowPlayingInput(a, x, y, lb, rb, leftTap, rightTap);
+                return;
+            }
             if (playerOpen)
             {
                 HandlePlayerInput(a, b, lb, rb, leftTap, rightTap, upTap, downTap, edge.Left, edge.Right);
+                return;
+            }
+            if (start && musicBackground)
+            {
+                OpenNowPlaying();
                 return;
             }
             if (myGamesOpen)
@@ -1603,6 +1615,11 @@ namespace Lumen
                     BrowseRoot.Visibility = Visibility.Visible;
                     HomeRoot.Visibility = Visibility.Collapsed;
                 }
+                return;
+            }
+            if (nowPlayingOpen)
+            {
+                CloseNowPlaying();
                 return;
             }
             if (playerOpen)
