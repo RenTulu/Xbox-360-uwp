@@ -1456,7 +1456,7 @@ namespace Lumen
         {
             var edge = new Pad();
             var pads = Gamepad.Gamepads;
-            if (pads.Count > 0)
+            if (!smokeOn && pads.Count > 0)
             {
                 var r = pads[0].GetCurrentReading();
                 var buttons = r.Buttons;
