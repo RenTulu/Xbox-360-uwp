@@ -459,7 +459,11 @@ namespace Lumen
             var fontPath = ThemeLibrary.AssetPath(ThemeLibrary.Current?.Font);
             if (fontPath != null)
             {
-                try { TabRow.FontFamily = new FontFamily("ms-appdata:///local/themes/" + ThemeLibrary.Current.Id + "/" + ThemeLibrary.Current.Font.Replace('\\', '/')); }
+                try
+                {
+                    var family = new FontFamily("ms-appdata:///local/themes/" + ThemeLibrary.Current.Id + "/" + ThemeLibrary.Current.Font.Replace('\\', '/'));
+                    foreach (var label in tabLabels) label.FontFamily = family;
+                }
                 catch { }
             }
             var ink = Theme.Dark ? Brush(235, 235, 235) : Brush(42, 42, 42);
