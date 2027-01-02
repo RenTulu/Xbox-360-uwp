@@ -331,7 +331,7 @@ foreach ($name in $order) {
   if ($state["tabName"] -ne $name) { Fail "LB/RB tour expected $name but was $($state['tabName'])." }
   Send-Smoke "DOWN" | Out-Null
   Start-Sleep -Milliseconds 250
-  for ($u = 0; $u -lt 8; $u++) {
+  for ($u = 0; $u -lt 24; $u++) {
     Send-Smoke "UP" | Out-Null
     Start-Sleep -Milliseconds 200
     Send-Smoke "PING" | Out-Null
