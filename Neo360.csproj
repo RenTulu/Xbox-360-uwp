@@ -50,6 +50,10 @@
     <Compile Include="Services\Library.cs" />
     <Compile Include="MainPage.Smoke.cs" />
     <Compile Include="MainPage.MyGames.cs" />
+    <Compile Include="MainPage.Media.cs" />
+    <Compile Include="MainPage.Transport.cs" />
+    <Compile Include="Services\MediaCatalog.cs" />
+    <Compile Include="Services\MediaLibrary.cs" />
     <Compile Include="Services\Theme.cs" />
     <Compile Include="Services\Emulators.cs" />
     <Compile Include="Services\Art.cs" />
@@ -69,6 +73,7 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NETCore.UniversalWindowsPlatform"><Version>6.2.14</Version></PackageReference>
+    <PackageReference Include="FFmpegInteropX.UWP"><Version>2.1.0.81200</Version></PackageReference>
   </ItemGroup>
   <PropertyGroup Condition=" '$(VisualStudioVersion)' == '' or '$(VisualStudioVersion)' &lt; '14.0' ">
     <VisualStudioVersion>14.0</VisualStudioVersion>

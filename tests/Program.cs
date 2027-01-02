@@ -22,6 +22,7 @@ namespace Neo360.Tests
             SettingsPinsAndRecentsRoundTrip();
             ThemeCycleAndAccent();
             MyGamesCategoriesAndClampedNavigation();
+            MediaKindsPlaylistsAndResume();
             if (fails > 0)
             {
                 Console.Error.WriteLine(fails + " tests failed");
@@ -203,6 +204,30 @@ namespace Neo360.Tests
             Expect(4, Catalog.MoveIndex(4, 1, 5));
             Expect(2, Catalog.MoveIndex(1, 1, 5));
             Expect("XBSX2", Catalog.EmulatorLabel("xbsx2"));
+        }
+
+        static void MediaKindsPlaylistsAndResume()
+        {
+            Expect("movie", MediaCatalog.KindOf("Film.mp4", @"D:\media\movies\Film.mp4"));
+            Expect("tv", MediaCatalog.KindOf("Episode.mkv", @"D:\media\tv\Episode.mkv"));
+            Expect("music", MediaCatalog.KindOf("tone.mp3", @"D:\media\tone.mp3"));
+            Expect(null, MediaCatalog.KindOf("readme.txt", @"D:\media\readme.txt"));
+            var playlist = "#EXTM3U\n#EXTINF:-1 tvg-id=\"fix1\" tvg-logo=\"logo.png\" group-title=\"News\",Fixture Channel\nclip.mp4\n";
+            var channels = MediaCatalog.ParseM3u(playlist, @"C:\LocalState\playlist.m3u");
+            Expect(1, channels.Count);
+            Expect("Fixture Channel", channels[0].Name);
+            Expect("News", channels[0].Group);
+            Expect("fix1", channels[0].TvgId);
+            Expect(@"C:\LocalState\clip.mp4", channels[0].Url);
+            var remote = MediaCatalog.ParseM3u("#EXTM3U\n#EXTINF:-1,Live\nhttps://example.test/live.m3u8\n", "https://example.test/list.m3u");
+            Expect("https://example.test/live.m3u8", remote[0].Url);
+            var epg = MediaCatalog.ParseXmltv("<tv><programme start=\"20270101000000\" stop=\"20270101010000\" channel=\"fix1\"><title>Night News</title></programme></tv>");
+            Expect("Night News", MediaCatalog.NowPlaying(epg, "fix1", "20270101003000"));
+            Expect(0.0, MediaCatalog.ResumePosition(2, 120));
+            Expect(40.0, MediaCatalog.ResumePosition(40, 120));
+            Expect(0.0, MediaCatalog.ResumePosition(118, 120));
+            Expect("movie", MediaCatalog.Categories()[0]);
+            Expect("Recently Watched", MediaCatalog.CategoryLabel("recent"));
         }
 
         static void Expect(object expected, object actual)

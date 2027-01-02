@@ -19,6 +19,7 @@ namespace Lumen
         bool smokeA, smokeB, smokeX, smokeY, smokeStart, smokeLB, smokeRB, smokeLeft, smokeRight, smokeUp, smokeDown;
         bool smokeBusy;
         int smokeStateTick;
+        int smokeBSeen;
 
         void StartSmokeIfRequested()
         {
@@ -56,7 +57,10 @@ namespace Lumen
             {
                 var cmdPath = Path.Combine(ApplicationData.Current.LocalFolder.Path, "neo360-smoke.cmd");
                 if (!File.Exists(cmdPath)) return;
-                var line = File.ReadAllText(cmdPath).Trim();
+                string line;
+                using (var stream = new FileStream(cmdPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                using (var reader = new StreamReader(stream))
+                    line = reader.ReadToEnd().Trim();
                 if (string.IsNullOrEmpty(line)) return;
                 var parts = line.Split('|');
                 if (parts.Length < 2) return;
@@ -155,6 +159,22 @@ namespace Lumen
             sb.Append("games=").Append(games.Count).Append('\n');
             sb.Append("focus=").Append(title).Append('\n');
             sb.Append("status=").Append(StatusLine.Text ?? "").Append('\n');
+            sb.Append("media=").Append(MediaIsOpen ? "1" : "0").Append('\n');
+            sb.Append("mediaCategory=").Append(MediaCategoryLabel).Append('\n');
+            sb.Append("mediaCount=").Append(MediaCount).Append('\n');
+            sb.Append("iptvCount=").Append(IptvCount).Append('\n');
+            sb.Append("player=").Append(PlayerIsOpen ? "1" : "0").Append('\n');
+            sb.Append("overlay=").Append(PlayerOverlayVisible ? "1" : "0").Append('\n');
+            sb.Append("bSeen=").Append(smokeBSeen).Append('\n');
+            sb.Append("playerB=").Append(lastPlayerB ?? "").Append('\n');
+            sb.Append("overlayWhy=").Append(overlayWhy ?? "").Append('\n');
+            sb.Append("paused=").Append(PlayerIsPaused ? "1" : "0").Append('\n');
+            sb.Append("playerTitle=").Append(PlayerTitleText).Append('\n');
+            sb.Append("nowPlaying=").Append(NowPlayingIsOpen ? "1" : "0").Append('\n');
+            sb.Append("music=").Append(MusicIsPlaying ? "1" : "0").Append('\n');
+            sb.Append("mini=").Append(MiniBarVisible ? "1" : "0").Append('\n');
+            sb.Append("smtc=").Append(TransportTitle).Append('\n');
+            sb.Append("nowTitle=").Append(NowPlayingTitle).Append('\n');
             File.WriteAllText(Path.Combine(ApplicationData.Current.LocalFolder.Path, "neo360-smoke.state"), sb.ToString());
         }
     }
