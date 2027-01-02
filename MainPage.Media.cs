@@ -486,7 +486,7 @@ namespace Lumen
                 ClosePlayer();
                 return;
             }
-            ShowPlayerOverlay();
+            if (a || lb || rb || left || right || up || down || leftHeld || rightHeld) ShowPlayerOverlay();
             if (a && mediaPlayer != null)
             {
                 if (playerPaused) mediaPlayer.Play();
